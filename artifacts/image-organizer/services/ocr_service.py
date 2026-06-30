@@ -25,6 +25,8 @@ def _best_lang_string():
     langs = []
     if "chi_tra" in available:
         langs.append("chi_tra")
+    if "chi_sim" in available:
+        langs.append("chi_sim")
     if "eng" in available:
         langs.append("eng")
     return "+".join(langs) if langs else "eng"
