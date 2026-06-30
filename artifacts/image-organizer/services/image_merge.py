@@ -1,3 +1,4 @@
+import math
 import os
 import cv2
 import numpy as np
@@ -14,34 +15,64 @@ def sort_images_by_content(file_paths):
     return sorted(file_paths, key=lambda p: (score(p), os.path.basename(p)))
 
 
-def merge_images_vertically(file_paths, max_width=1200):
-    images = []
-    for path in file_paths:
-        img = Image.open(path).convert("RGB")
-        if img.width > max_width:
-            ratio = max_width / img.width
-            img = img.resize((max_width, int(img.height * ratio)), Image.LANCZOS)
-        images.append(img)
-
+def merge_images_vertically(images):
     if not images:
         return None
-
-    total_width = max(img.width for img in images)
+    max_width = max(img.width for img in images)
     total_height = sum(img.height for img in images)
-
-    merged = Image.new("RGB", (total_width, total_height), (255, 255, 255))
+    merged = Image.new("RGB", (max_width, total_height), (255, 255, 255))
     y_offset = 0
     for img in images:
-        x_offset = (total_width - img.width) // 2
+        x_offset = (max_width - img.width) // 2
         merged.paste(img, (x_offset, y_offset))
         y_offset += img.height
-
     return merged
 
 
-def merge_and_save(file_paths, session_id, output_folder):
+def merge_images_grid(images, cols=2):
+    """Arrange images in a cols-column grid; each cell is the same size."""
+    if not images:
+        return None
+    rows = math.ceil(len(images) / cols)
+    cell_w = max(img.width for img in images)
+    cell_h = max(img.height for img in images)
+    canvas = Image.new("RGB", (cell_w * cols, cell_h * rows), (255, 255, 255))
+    for idx, img in enumerate(images):
+        row, col = divmod(idx, cols)
+        # Centre image within its cell
+        x = col * cell_w + (cell_w - img.width) // 2
+        y = row * cell_h + (cell_h - img.height) // 2
+        canvas.paste(img, (x, y))
+    return canvas
+
+
+def _load_images(file_paths, cell_size=None):
+    """Open and optionally resize images to fit within cell_size."""
+    imgs = []
+    for path in file_paths:
+        img = Image.open(path).convert("RGB")
+        if cell_size:
+            img.thumbnail((cell_size, cell_size), Image.LANCZOS)
+        elif img.width > 1200:
+            img.thumbnail((1200, 9999), Image.LANCZOS)
+        imgs.append(img)
+    return imgs
+
+
+def merge_and_save(file_paths, session_id, output_folder, layout="vertical"):
     sorted_paths = sort_images_by_content(file_paths)
-    merged_img = merge_images_vertically(sorted_paths)
+
+    if layout == "grid2x2":
+        cols = 2
+        imgs = _load_images(sorted_paths, cell_size=800)
+        merged_img = merge_images_grid(imgs, cols=cols)
+    elif layout == "grid3x3":
+        cols = 3
+        imgs = _load_images(sorted_paths, cell_size=600)
+        merged_img = merge_images_grid(imgs, cols=cols)
+    else:
+        imgs = _load_images(sorted_paths)
+        merged_img = merge_images_vertically(imgs)
 
     if merged_img is None:
         return None, None, []

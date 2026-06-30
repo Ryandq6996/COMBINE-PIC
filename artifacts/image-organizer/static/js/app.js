@@ -243,10 +243,11 @@ function formatFileCount(n) {
       sessionId = uploadData.session_id;
       setStatus(statusEl, `已上傳 ${uploadData.count} 張，合併中...`);
 
+      const layout = document.querySelector('input[name="s3-layout"]:checked')?.value || "vertical";
       const mergeRes = await fetch("/api/merge", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId }),
+        body: JSON.stringify({ session_id: sessionId, layout }),
       });
       const mergeData = await mergeRes.json();
       if (!mergeRes.ok) throw new Error(mergeData.error || "合併失敗");

@@ -177,7 +177,8 @@ def merge():
     if not file_paths:
         return jsonify({"error": "找不到上傳的圖片，請重新上傳"}), 404
 
-    png_path, pdf_path, order = merge_and_save(file_paths, session_id, config.OUTPUT_FOLDER)
+    layout = data.get("layout", "vertical")
+    png_path, pdf_path, order = merge_and_save(file_paths, session_id, config.OUTPUT_FOLDER, layout=layout)
     if not png_path:
         return jsonify({"error": "合併失敗，請確認圖片格式"}), 500
 
