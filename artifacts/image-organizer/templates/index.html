@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 圖片整理平台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+<header>
+  <div class="logo">✦ AI 圖片整理平台</div>
+  <div class="subtitle">批次 OCR 命名・相似度分析・圖片合併輸出</div>
+</header>
+
+<div class="container">
+  <div class="stages">
+
+    <!-- ===== 階段一：OCR 命名 ===== -->
+    <div class="stage-card stage-1">
+      <div class="stage-header">
+        <div class="stage-badge">①</div>
+        <div>
+          <div class="stage-title">OCR 文字辨識與自動命名</div>
+          <div class="stage-desc">上傳圖片 → 辨識文字 → 產生有意義的檔名 → 下載</div>
+        </div>
+      </div>
+      <div class="stage-body">
+        <div class="upload-zone" id="s1-zone">
+          <input type="file" id="s1-input" multiple accept=".png,.jpg,.jpeg" />
+          <div class="upload-icon">🖼️</div>
+          <div class="upload-text"><strong>點擊選取</strong>或拖曳圖片至此</div>
+          <div class="upload-text">支援 PNG・JPG・JPEG，可一次大量上傳</div>
+        </div>
+        <div class="file-count" id="s1-filecount"></div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="s1-btn-ocr" disabled>
+            🔍 開始 OCR 辨識
+          </button>
+          <button class="btn btn-success" id="s1-btn-download" disabled>
+            ⬇ 下載重新命名圖片
+          </button>
+        </div>
+
+        <div class="progress-bar-wrap" id="s1-progress">
+          <div class="progress-bar" style="width: 100%"></div>
+        </div>
+        <div class="status-msg" id="s1-status"></div>
+
+        <div class="results-panel" id="s1-results">
+          <h4>命名結果預覽</h4>
+          <table class="ocr-table">
+            <thead>
+              <tr>
+                <th>原始檔名</th>
+                <th></th>
+                <th>新檔名</th>
+              </tr>
+            </thead>
+            <tbody id="s1-result-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 階段二：相似度分析 ===== -->
+    <div class="stage-card stage-2">
+      <div class="stage-header">
+        <div class="stage-badge">②</div>
+        <div>
+          <div class="stage-title">圖片相似度分析與分組</div>
+          <div class="stage-desc">上傳圖片（可上傳第①階段結果）→ 分析相似度 → 自動分組 → 下載</div>
+        </div>
+      </div>
+      <div class="stage-body">
+        <div class="upload-zone" id="s2-zone">
+          <input type="file" id="s2-input" multiple accept=".png,.jpg,.jpeg" />
+          <div class="upload-icon">🔗</div>
+          <div class="upload-text"><strong>點擊選取</strong>或拖曳圖片至此</div>
+          <div class="upload-text">分析連續截圖、重複圖片、相似內容</div>
+        </div>
+        <div class="file-count" id="s2-filecount"></div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="s2-btn-analyze" disabled>
+            🔬 開始分析
+          </button>
+          <button class="btn btn-success" id="s2-btn-download" disabled>
+            ⬇ 下載分組結果
+          </button>
+        </div>
+
+        <div class="progress-bar-wrap" id="s2-progress">
+          <div class="progress-bar" style="width: 100%"></div>
+        </div>
+        <div class="status-msg" id="s2-status"></div>
+
+        <div class="results-panel" id="s2-results">
+          <h4>分組結果</h4>
+          <div class="group-list" id="s2-group-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 階段三：合併輸出 ===== -->
+    <div class="stage-card stage-3">
+      <div class="stage-header">
+        <div class="stage-badge">③</div>
+        <div>
+          <div class="stage-title">圖片排序與合併輸出</div>
+          <div class="stage-desc">上傳圖片（可上傳第②階段結果）→ 自動排序 → 合併長圖 → 下載 PNG / PDF</div>
+        </div>
+      </div>
+      <div class="stage-body">
+        <div class="upload-zone" id="s3-zone">
+          <input type="file" id="s3-input" multiple accept=".png,.jpg,.jpeg" />
+          <div class="upload-icon">📄</div>
+          <div class="upload-text"><strong>點擊選取</strong>或拖曳圖片至此</div>
+          <div class="upload-text">自動判斷順序，合併成長圖 PNG 或 PDF</div>
+        </div>
+        <div class="file-count" id="s3-filecount"></div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="s3-btn-merge" disabled>
+            🔀 開始合併
+          </button>
+          <button class="btn btn-success" id="s3-btn-dl-png" disabled>
+            ⬇ 下載 PNG
+          </button>
+          <button class="btn btn-outline" id="s3-btn-dl-pdf" disabled>
+            ⬇ 下載 PDF
+          </button>
+        </div>
+
+        <div class="progress-bar-wrap" id="s3-progress">
+          <div class="progress-bar" style="width: 100%"></div>
+        </div>
+        <div class="status-msg" id="s3-status"></div>
+
+        <div class="results-panel" id="s3-results">
+          <h4>合併順序預覽</h4>
+          <div class="order-list" id="s3-order-list"></div>
+          <hr class="divider" />
+          <div style="font-size:0.8rem;color:var(--text-muted)">合併完成後請點擊上方下載按鈕</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
