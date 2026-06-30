@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from flask import Flask, request, jsonify, send_file, render_template
 import config
 from services.upload_service import save_uploaded_files, new_session_id, list_session_files
-from services.ocr_service import ocr_batch
+from services.ocr_service import ocr_batch, check_ocr_available
 from services.rename_service import rename_files, create_zip
 from services.image_similarity import analyze_and_package
 from services.image_merge import merge_and_save
@@ -19,6 +19,16 @@ app.config["UPLOAD_FOLDER"] = config.UPLOAD_FOLDER
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/health")
+def health():
+    ocr_status = check_ocr_available()
+    ok = ocr_status["tesseract_ok"]
+    return jsonify({
+        "status": "ok" if ok else "degraded",
+        "ocr": ocr_status,
+    }), 200 if ok else 503
 
 
 @app.route("/api/upload", methods=["POST"])

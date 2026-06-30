@@ -17,10 +17,21 @@ python app.py
 
 ## 部署至 Render
 
+**方法一：使用 render.yaml（推薦）**
+
+`render.yaml` 已設定好，Push 至 GitHub 後 Render 會自動讀取設定，包含繁體中文 OCR 語言包安裝。
+
+**方法二：手動設定**
+
 1. Push 至 GitHub
 2. Render 建立新 Web Service，連結 GitHub repo
-3. Build Command: `pip install -r requirements.txt`
+3. Build Command（必須安裝繁體中文語言包）：
+   ```
+   apt-get update -y && apt-get install -y tesseract-ocr tesseract-ocr-chi-tra tesseract-ocr-eng && pip install -r requirements.txt
+   ```
 4. Start Command: `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120`
+
+**注意**：若不安裝 `tesseract-ocr-chi-tra`，OCR 將自動降級為英文模式（不會崩潰，但中文辨識效果較差）。可訪問 `/health` 確認 OCR 狀態。
 
 ## 架構
 
