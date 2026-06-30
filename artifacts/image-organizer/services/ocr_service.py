@@ -55,16 +55,19 @@ def ocr_image(image_path):
         return f"OCR錯誤: {str(e)}"
 
 
+def _ocr_one(path):
+    return {
+        "path": path,
+        "filename": os.path.basename(path),
+        "ocr_text": ocr_image(path),
+    }
+
+
 def ocr_batch(file_paths):
-    results = []
-    for path in file_paths:
-        filename = os.path.basename(path)
-        text = ocr_image(path)
-        results.append({
-            "path": path,
-            "filename": filename,
-            "ocr_text": text,
-        })
+    from concurrent.futures import ThreadPoolExecutor
+    workers = min(4, len(file_paths)) if file_paths else 1
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        results = list(ex.map(_ocr_one, file_paths))
     return results
 
 
