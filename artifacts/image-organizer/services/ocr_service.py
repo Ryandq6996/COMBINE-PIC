@@ -1,7 +1,28 @@
 import os
+import re
 import subprocess
 import pytesseract
 from PIL import Image
+
+CJK_RE = re.compile(r'[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff\u3000-\u303f]')
+
+
+def _clean_ocr_text(raw):
+    """Remove spaces Tesseract inserts between CJK characters."""
+    lines = []
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        # Remove spaces between consecutive non-ASCII characters (CJK chars)
+        line = re.sub(r'(?<=[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]) +(?=[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff])', '', line)
+        lines.append(line)
+    return lines
+
+
+def _score_line(line):
+    """Higher = more CJK content, lower = mostly noise."""
+    return len(CJK_RE.findall(line))
 
 _AVAILABLE_LANGS = None
 
@@ -36,22 +57,27 @@ def ocr_image(image_path):
     try:
         img = Image.open(image_path)
         lang = _best_lang_string()
-        text_raw = pytesseract.image_to_string(img, lang=lang, config="--psm 6")
+        text_raw = pytesseract.image_to_string(img, lang=lang, config="--psm 3")
+        lines = _clean_ocr_text(text_raw)
 
-        lines = [line.strip() for line in text_raw.splitlines() if len(line.strip()) > 1]
+        # Keep lines that have meaningful CJK content (≥2 CJK chars)
+        cjk_lines = [l for l in lines if _score_line(l) >= 2]
+        if not cjk_lines:
+            # Fallback: any non-trivial line
+            cjk_lines = [l for l in lines if len(l) > 2]
 
-        if not lines and "chi_tra" in lang:
-            try:
-                text_en = pytesseract.image_to_string(img, lang="eng", config="--psm 6")
-                lines = [line.strip() for line in text_en.splitlines() if len(line.strip()) > 1]
-            except Exception:
-                pass
-
-        if not lines:
+        if not cjk_lines:
             return ""
 
-        combined = "、".join(lines[:8])
-        return combined
+        # Sort by CJK richness, take top lines up to ~20 chars total
+        cjk_lines.sort(key=_score_line, reverse=True)
+        result = ""
+        for l in cjk_lines[:3]:
+            candidate = (result + l) if not result else (result + "、" + l)
+            if len(candidate) > 30:
+                break
+            result = candidate
+        return result or cjk_lines[0][:30]
 
     except Exception as e:
         return f"OCR錯誤: {str(e)}"
