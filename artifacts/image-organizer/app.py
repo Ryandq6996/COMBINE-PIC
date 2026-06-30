@@ -49,18 +49,39 @@ def ocr():
         return jsonify({"error": "找不到上傳的圖片，請重新上傳"}), 404
 
     ocr_results = ocr_batch(file_paths)
-    return jsonify({"results": ocr_results})
+    safe_results = [
+        {"filename": item["filename"], "ocr_text": item["ocr_text"]}
+        for item in ocr_results
+    ]
+    return jsonify({"results": safe_results})
 
 
 @app.route("/api/rename", methods=["POST"])
 def rename():
     data = request.get_json()
     session_id = data.get("session_id")
-    ocr_results = data.get("ocr_results")
-    if not session_id or not ocr_results:
+    client_results = data.get("ocr_results")
+    if not session_id or not client_results:
         return jsonify({"error": "缺少必要參數"}), 400
 
-    renamed = rename_files(ocr_results, session_id)
+    server_paths = list_session_files(session_id)
+    if not server_paths:
+        return jsonify({"error": "找不到上傳的圖片，請重新上傳"}), 404
+
+    path_map = {os.path.basename(p): p for p in server_paths}
+
+    safe_results = []
+    for item in client_results:
+        fname = os.path.basename(str(item.get("filename", "")))
+        if fname not in path_map:
+            continue
+        safe_results.append({
+            "path": path_map[fname],
+            "filename": fname,
+            "ocr_text": str(item.get("ocr_text", "")),
+        })
+
+    renamed = rename_files(safe_results, session_id)
     zip_path = create_zip(renamed, session_id)
 
     return jsonify({

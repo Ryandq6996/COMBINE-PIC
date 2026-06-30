@@ -2,11 +2,19 @@ import os
 import re
 import shutil
 import zipfile
-from config import OUTPUT_FOLDER
+from config import OUTPUT_FOLDER, UPLOAD_FOLDER
 
 
 ILLEGAL_CHARS = r'[\\/:*?"<>|]'
 MAX_NAME_LENGTH = 60
+
+
+def _safe_src(path, session_id):
+    allowed_dir = os.path.realpath(os.path.join(UPLOAD_FOLDER, session_id))
+    real_path = os.path.realpath(path)
+    if not real_path.startswith(allowed_dir + os.sep) and real_path != allowed_dir:
+        raise ValueError(f"Path traversal attempt rejected: {path}")
+    return real_path
 
 
 def sanitize_filename(text):
@@ -33,7 +41,10 @@ def rename_files(ocr_results, session_id):
     renamed = []
 
     for item in ocr_results:
-        src = item["path"]
+        try:
+            src = _safe_src(item["path"], session_id)
+        except ValueError:
+            continue
         _, ext = os.path.splitext(src)
         ext = ext.lower()
 
