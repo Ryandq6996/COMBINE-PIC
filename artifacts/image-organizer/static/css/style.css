@@ -619,3 +619,23 @@ main {
   border: 1px solid var(--border);
   background: var(--surface);
 }
+
+/* ── Reset session button (header) ───────────────────────────────────── */
+.btn-reset-session {
+  margin-left: auto;
+  padding: .3rem .75rem;
+  font-size: .78rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255,80,80,.35);
+  background: transparent;
+  color: rgba(255,120,120,.85);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, color .15s, border-color .15s;
+  flex-shrink: 0;
+}
+.btn-reset-session:hover {
+  background: rgba(255,80,80,.12);
+  border-color: rgba(255,80,80,.6);
+  color: #ff8080;
+}

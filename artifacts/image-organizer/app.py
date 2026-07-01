@@ -18,6 +18,18 @@ def index():
     return render_template('index.html')
 
 
+@app.route('/api/session/clear', methods=['POST'])
+def clear_session():
+    import shutil
+    data = request.get_json() or {}
+    sid = data.get('session_id', '')
+    if sid:
+        session_dir = os.path.join(UPLOAD_DIR, sid)
+        if os.path.isdir(session_dir):
+            shutil.rmtree(session_dir, ignore_errors=True)
+    return jsonify({'ok': True})
+
+
 @app.route('/api/session/new', methods=['POST'])
 def new_session():
     sid = uuid.uuid4().hex

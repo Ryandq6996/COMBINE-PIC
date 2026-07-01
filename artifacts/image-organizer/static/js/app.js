@@ -700,6 +700,13 @@ function escHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/* ── Reset session ───────────────────────────────────────────────────────── */
+async function resetSession() {
+  if (!confirm('確定要清空所有圖片並重新開始嗎？\n目前所有上傳的圖片和設定都會清除。')) return;
+  try { await api('/api/session/clear', { session_id: ST.sid }); } catch {}
+  location.reload();
+}
+
 /* ════════════════════════════════════════════════════════════════════════════
    Boot
 ════════════════════════════════════════════════════════════════════════════ */
@@ -712,6 +719,7 @@ function escHtml(s) {
   initLayout();
   initExport();
 
+  document.getElementById('btn-reset').addEventListener('click', resetSession);
   document.getElementById('btn-add-series').addEventListener('click', addNewSeries);
   document.getElementById('btn-to-crop').addEventListener('click', saveSeriesAndContinue);
 
