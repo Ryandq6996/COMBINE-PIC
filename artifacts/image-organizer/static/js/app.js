@@ -671,10 +671,16 @@ function renderLayoutPreview(pages, containerId) {
   const wrap = document.getElementById(containerId);
   wrap.innerHTML = '';
   pages.forEach((rel, i) => {
+    const n = i + 1;
     const card = document.createElement('div');
     card.className = 'page-card';
-    card.innerHTML = `<img src="${imgUrl(rel)}" alt="第${i+1}頁" loading="lazy">
-                      <div class="page-label">第 ${i + 1} 頁</div>`;
+    const fname = `page_${String(n).padStart(3, '0')}.png`;
+    card.innerHTML = `
+      <img src="${imgUrl(rel)}" alt="第${n}頁" loading="lazy">
+      <div class="page-footer">
+        <span class="page-label">第 ${n} 頁</span>
+        <a class="page-dl-btn" href="${imgUrl(rel)}" download="${fname}" title="下載第 ${n} 頁">⬇</a>
+      </div>`;
     wrap.appendChild(card);
   });
 }
