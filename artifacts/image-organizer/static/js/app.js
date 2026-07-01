@@ -182,11 +182,16 @@ function makeSeriesCard(s) {
       <img src="${imgUrl(img.thumb)}" alt="" loading="lazy">
       <div class="st-move">
         <button class="tc-move-btn" data-img="${id}">移至...</button>
+        <button class="tc-del-btn" data-img="${id}" title="刪除此圖片">×</button>
       </div>`;
     t.draggable = true;
     t.querySelector('.tc-move-btn').addEventListener('click', e => {
       e.stopPropagation();
       showMoveMenu(e.currentTarget, id, s.id);
+    });
+    t.querySelector('.tc-del-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      deleteImage(id, s.id);
     });
     t.addEventListener('dragstart', e => {
       e.dataTransfer.setData('imgId', id);
@@ -308,6 +313,15 @@ function showMoveMenu(btn, imgId, currentSid) {
   };
   setTimeout(() => document.addEventListener('click', close), 10);
   _moveCleanup = () => document.removeEventListener('click', close);
+}
+
+function deleteImage(imgId, sid) {
+  const s = ST.series.find(x => x.id === sid);
+  if (!s) return;
+  s.image_ids = s.image_ids.filter(id => id !== imgId);
+  ST.images = ST.images.filter(i => i.id !== imgId);
+  syncSeriesState();
+  renderSeries();
 }
 
 function moveImage(imgId, fromSid, toSid) {
