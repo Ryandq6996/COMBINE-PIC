@@ -87,7 +87,8 @@ def generate_layout():
     result = layout_service.generate(
         data['session_id'],
         int(data.get('images_per_page', 4)),
-        UPLOAD_DIR)
+        UPLOAD_DIR,
+        image_ids=data.get('image_ids'))
     return jsonify(result)
 
 

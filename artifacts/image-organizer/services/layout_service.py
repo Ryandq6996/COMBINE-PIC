@@ -10,12 +10,16 @@ BG = (248, 248, 248)
 _GRID = {1: (1, 1), 2: (2, 1), 3: (3, 1), 4: (2, 2), 6: (3, 2)}
 
 
-def generate(session_id, images_per_page, upload_dir):
+def generate(session_id, images_per_page, upload_dir, image_ids=None):
     st = state_svc.get(session_id, upload_dir)
     layout_dir = os.path.join(upload_dir, session_id, 'layout')
     os.makedirs(layout_dir, exist_ok=True)
 
-    order = st.get('sort_order') or [img['id'] for img in st['images']]
+    if image_ids:
+        id_to_check = {img['id'] for img in st['images']}
+        order = [iid for iid in image_ids if iid in id_to_check]
+    else:
+        order = st.get('sort_order') or [img['id'] for img in st['images']]
     id_to_img = {img['id']: img for img in st['images']}
 
     def src_path(img):

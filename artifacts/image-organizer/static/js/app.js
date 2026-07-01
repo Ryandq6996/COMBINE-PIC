@@ -183,11 +183,43 @@ function makeSeriesCard(s) {
       <div class="st-move">
         <button class="tc-move-btn" data-img="${id}">移至...</button>
       </div>`;
+    t.draggable = true;
     t.querySelector('.tc-move-btn').addEventListener('click', e => {
       e.stopPropagation();
       showMoveMenu(e.currentTarget, id, s.id);
     });
+    t.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('imgId', id);
+      e.dataTransfer.setData('fromSid', s.id);
+      e.dataTransfer.effectAllowed = 'move';
+      t.classList.add('st-dragging');
+      document.querySelectorAll('.series-card').forEach(c => c.classList.add('series-drop-eligible'));
+    });
+    t.addEventListener('dragend', () => {
+      t.classList.remove('st-dragging');
+      document.querySelectorAll('.series-card').forEach(c => {
+        c.classList.remove('series-drop-eligible');
+        c.classList.remove('series-drag-target');
+      });
+    });
     thumbs.appendChild(t);
+  });
+
+  // Drop zone: accept drags from other series
+  thumbs.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    card.classList.add('series-drag-target');
+  });
+  thumbs.addEventListener('dragleave', e => {
+    if (!card.contains(e.relatedTarget)) card.classList.remove('series-drag-target');
+  });
+  thumbs.addEventListener('drop', e => {
+    e.preventDefault();
+    card.classList.remove('series-drag-target');
+    const imgId = e.dataTransfer.getData('imgId');
+    const fromSid = e.dataTransfer.getData('fromSid');
+    if (imgId && fromSid && fromSid !== s.id) moveImage(imgId, fromSid, s.id);
   });
 
   body.appendChild(thumbs);
@@ -544,12 +576,41 @@ function initLayout() {
   });
 }
 
+function renderSeriesSelector() {
+  const sel = document.getElementById('series-selector');
+  if (!sel) return;
+  if (ST.series.length <= 1) { sel.style.display = 'none'; return; }
+  sel.style.display = '';
+  sel.innerHTML = '<p class="config-label" style="margin-bottom:.5rem">選擇要排版的系列：</p>';
+  const list = document.createElement('div');
+  list.className = 'series-check-list';
+  ST.series.forEach(s => {
+    const lbl = document.createElement('label');
+    lbl.className = 'series-check-item';
+    lbl.innerHTML = `<input type="checkbox" name="series_sel" value="${s.id}" checked>
+      <span class="sc-name">${escHtml(s.name)}</span>
+      <span class="sc-count">${s.image_ids.length} 張</span>`;
+    lbl.querySelector('input').addEventListener('change', updateLayoutCalc);
+    list.appendChild(lbl);
+  });
+  sel.appendChild(list);
+}
+
+function getSelectedSeriesIds() {
+  const boxes = document.querySelectorAll('input[name=series_sel]');
+  if (!boxes.length) return ST.series.map(s => s.id);
+  const checked = [...boxes].filter(b => b.checked).map(b => b.value);
+  return checked.length ? checked : ST.series.map(s => s.id);
+}
+
 function updateLayoutCalc() {
   const ipp = +getIpp();
-  const total = ST.images.length;
+  const selSids = getSelectedSeriesIds();
+  const total = ST.images.filter(img => selSids.includes(img.series_id)).length || ST.images.length;
   const pages = Math.ceil(total / ipp);
+  const sTag = selSids.length < ST.series.length ? `${selSids.length}/${ST.series.length} 個系列，` : '';
   document.getElementById('layout-calc').textContent =
-    `共 ${total} 張圖片，設定每頁 ${ipp} 張 → 預計 ${pages} 頁`;
+    `共 ${total} 張（${sTag}每頁 ${ipp} 張）→ 預計 ${pages} 頁`;
 }
 
 function getIpp() {
@@ -563,9 +624,15 @@ async function generateLayout() {
   document.getElementById('btn-generate').disabled = true;
   document.getElementById('btn-generate').textContent = '排版中...';
   try {
+    const selSids = getSelectedSeriesIds();
+    const imageIds = [];
+    for (const s of ST.series) {
+      if (selSids.includes(s.id)) imageIds.push(...(s.image_ids || []));
+    }
     const res = await api('/api/layout/generate', {
       session_id: ST.sid,
       images_per_page: ipp,
+      image_ids: imageIds.length ? imageIds : null,
     });
     ST.layoutPages = res.pages;
     ST.imagesPerPage = ipp;
@@ -651,6 +718,7 @@ function escHtml(s) {
     setBadge(5, '完成', 'done');
     unlockStage(6);
     scrollTo('s6');
+    renderSeriesSelector();
     updateLayoutCalc();
   });
 
