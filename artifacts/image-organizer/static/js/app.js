@@ -1,283 +1,658 @@
-/* ===== Utility ===== */
-function setStatus(el, msg, type = "") {
-  el.textContent = msg;
-  el.className = "status-msg" + (type ? " " + type : "");
+/* ── State ──────────────────────────────────────────────────────────────── */
+const ST = {
+  sid: null,
+  stage: 1,
+  images: [],
+  series: [],
+  imagesPerPage: 4,
+  layoutPages: [],
+};
+
+/* ── API helpers ─────────────────────────────────────────────────────────── */
+async function api(url, body, isForm) {
+  const opts = { method: 'POST' };
+  if (isForm) {
+    opts.body = body;
+  } else {
+    opts.headers = { 'Content-Type': 'application/json' };
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(url, opts);
+  if (!r.ok) {
+    const t = await r.text();
+    throw new Error(t || r.statusText);
+  }
+  return r.json();
 }
 
-function showProgress(wrap) {
-  wrap.style.display = "block";
+function imgUrl(rel) {
+  return `/api/image/${ST.sid}/${rel}`;
 }
 
-function hideProgress(wrap) {
-  wrap.style.display = "none";
+/* ── Stage navigation ────────────────────────────────────────────────────── */
+function unlockStage(n) {
+  const sec = document.getElementById(`s${n}`);
+  if (sec) { sec.classList.remove('locked'); sec.classList.add('active'); }
+  document.querySelectorAll('.step-item').forEach(el => {
+    const s = +el.dataset.stage;
+    if (s < n) el.classList.add('done');
+    if (s === n) { el.classList.add('active'); el.classList.remove('done'); }
+    if (s > n) el.classList.remove('active');
+  });
 }
 
-function showPanel(panel) {
-  panel.style.display = "block";
+function setBadge(stageId, text, cls) {
+  const b = document.getElementById(`s${stageId}-badge`);
+  if (!b) return;
+  b.textContent = text;
+  b.className = 'badge' + (cls ? ` ${cls}` : '');
 }
 
-function setupDragDrop(zone) {
-  zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add("dragover"); });
-  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
-  zone.addEventListener("drop", (e) => {
+function scrollTo(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   STAGE 1 – Upload
+════════════════════════════════════════════════════════════════════════════ */
+function initStage1() {
+  const dz = document.getElementById('dropzone');
+  const fi = document.getElementById('file-input');
+  const btnAnalyze = document.getElementById('btn-analyze');
+
+  dz.addEventListener('click', () => fi.click());
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e => {
     e.preventDefault();
-    zone.classList.remove("dragover");
-    const input = zone.querySelector("input[type=file]");
-    if (input && e.dataTransfer.files.length) {
-      input.files = e.dataTransfer.files;
-      input.dispatchEvent(new Event("change"));
-    }
+    dz.classList.remove('dragover');
+    handleFiles([...e.dataTransfer.files]);
   });
-}
+  fi.addEventListener('change', () => handleFiles([...fi.files]));
 
-function formatFileCount(n) {
-  return `已選擇 ${n} 張圖片`;
-}
-
-/* ===== STAGE 1: OCR 命名 ===== */
-(function() {
-  const zone = document.getElementById("s1-zone");
-  const input = document.getElementById("s1-input");
-  const fileCount = document.getElementById("s1-filecount");
-  const btnOcr = document.getElementById("s1-btn-ocr");
-  const btnDownload = document.getElementById("s1-btn-download");
-  const progressWrap = document.getElementById("s1-progress");
-  const statusEl = document.getElementById("s1-status");
-  const resultsPanel = document.getElementById("s1-results");
-  const resultBody = document.getElementById("s1-result-body");
-
-  let sessionId = null;
-  let ocrResults = null;
-
-  setupDragDrop(zone);
-
-  input.addEventListener("change", () => {
-    const n = input.files.length;
-    if (n > 0) {
-      fileCount.textContent = formatFileCount(n);
-      fileCount.style.display = "block";
-      btnOcr.disabled = false;
-      setStatus(statusEl, "");
-    }
-  });
-
-  btnOcr.addEventListener("click", async () => {
-    if (!input.files.length) return;
-    btnOcr.disabled = true;
-    btnDownload.disabled = true;
-    showProgress(progressWrap);
-    setStatus(statusEl, "上傳中...");
-
-    try {
-      const formData = new FormData();
-      for (const file of input.files) formData.append("images", file);
-
-      const uploadRes = await fetch("/api/upload", { method: "POST", body: formData });
-      const uploadData = await uploadRes.json();
-      if (!uploadRes.ok) throw new Error(uploadData.error || "上傳失敗");
-      sessionId = uploadData.session_id;
-      setStatus(statusEl, `已上傳 ${uploadData.count} 張，OCR 辨識中（請稍候，首次載入模型較慢）...`);
-
-      const ocrRes = await fetch("/api/ocr", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId }),
-      });
-      const ocrData = await ocrRes.json();
-      if (!ocrRes.ok) throw new Error(ocrData.error || "OCR 失敗");
-      ocrResults = ocrData.results;
-
-      setStatus(statusEl, "自動命名中...");
-      const renameRes = await fetch("/api/rename", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId, ocr_results: ocrResults }),
-      });
-      const renameData = await renameRes.json();
-      if (!renameRes.ok) throw new Error(renameData.error || "命名失敗");
-
-      resultBody.innerHTML = "";
-      renameData.renamed_files.forEach(item => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${item.original}</td><td><span class="tag">→</span></td><td><strong>${item.renamed}</strong></td>`;
-        resultBody.appendChild(tr);
-      });
-      showPanel(resultsPanel);
-      hideProgress(progressWrap);
-      setStatus(statusEl, `✓ 完成！共處理 ${renameData.renamed_files.length} 張圖片`, "success");
-      btnDownload.disabled = false;
-    } catch (err) {
-      hideProgress(progressWrap);
-      setStatus(statusEl, `❌ 錯誤：${err.message}`, "error");
-      btnOcr.disabled = false;
-    }
-  });
-
-  btnDownload.addEventListener("click", () => {
-    if (!sessionId) return;
-    window.location.href = `/api/download/renamed/${sessionId}`;
-  });
-})();
-
-/* ===== STAGE 2: 相似度分析 ===== */
-(function() {
-  const zone = document.getElementById("s2-zone");
-  const input = document.getElementById("s2-input");
-  const fileCount = document.getElementById("s2-filecount");
-  const btnAnalyze = document.getElementById("s2-btn-analyze");
-  const btnDownload = document.getElementById("s2-btn-download");
-  const progressWrap = document.getElementById("s2-progress");
-  const statusEl = document.getElementById("s2-status");
-  const resultsPanel = document.getElementById("s2-results");
-  const groupList = document.getElementById("s2-group-list");
-
-  let sessionId = null;
-
-  setupDragDrop(zone);
-
-  input.addEventListener("change", () => {
-    const n = input.files.length;
-    if (n > 0) {
-      fileCount.textContent = formatFileCount(n);
-      fileCount.style.display = "block";
-      btnAnalyze.disabled = false;
-      setStatus(statusEl, "");
-    }
-  });
-
-  btnAnalyze.addEventListener("click", async () => {
-    if (!input.files.length) return;
+  btnAnalyze.addEventListener('click', async () => {
+    setBadge(1, '執行中', 'running');
     btnAnalyze.disabled = true;
-    btnDownload.disabled = true;
-    showProgress(progressWrap);
-    setStatus(statusEl, "上傳中...");
-
+    btnAnalyze.textContent = '分析中...';
     try {
-      const formData = new FormData();
-      for (const file of input.files) formData.append("images", file);
-
-      const uploadRes = await fetch("/api/upload-stage2", { method: "POST", body: formData });
-      const uploadData = await uploadRes.json();
-      if (!uploadRes.ok) throw new Error(uploadData.error || "上傳失敗");
-      sessionId = uploadData.session_id;
-      setStatus(statusEl, `已上傳 ${uploadData.count} 張，分析相似度中（圖片越多越慢）...`);
-
-      const analyzeRes = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId }),
-      });
-      const analyzeData = await analyzeRes.json();
-      if (!analyzeRes.ok) throw new Error(analyzeData.error || "分析失敗");
-
-      groupList.innerHTML = "";
-      analyzeData.groups.forEach(group => {
-        const div = document.createElement("div");
-        div.className = "group-item";
-        div.innerHTML = `
-          <span class="group-badge">${group.group}</span>
-          <div class="group-files">
-            ${group.files.map(f => `<div>📄 ${f}</div>`).join("")}
-          </div>`;
-        groupList.appendChild(div);
-      });
-      showPanel(resultsPanel);
-      hideProgress(progressWrap);
-      setStatus(statusEl, `✓ 完成！共分成 ${analyzeData.groups.length} 個群組`, "success");
-      btnDownload.disabled = false;
-    } catch (err) {
-      hideProgress(progressWrap);
-      setStatus(statusEl, `❌ 錯誤：${err.message}`, "error");
+      const res = await api('/api/series/analyze', { session_id: ST.sid });
+      ST.series = res.series;
+      ST.images = res.images.length ? res.images : ST.images;
+      setBadge(1, '完成', 'done');
+      unlockStage(2);
+      renderSeries();
+      scrollTo('s2');
+    } catch (e) {
+      setBadge(1, '錯誤', '');
+      alert('分析失敗：' + e.message);
       btnAnalyze.disabled = false;
+      btnAnalyze.textContent = '開始分析圖片系列 →';
     }
   });
+}
 
-  btnDownload.addEventListener("click", () => {
-    if (!sessionId) return;
-    window.location.href = `/api/download/grouped/${sessionId}`;
+async function handleFiles(files) {
+  const allowed = files.filter(f => /\.(png|jpe?g)$/i.test(f.name));
+  if (!allowed.length) return;
+
+  const fd = new FormData();
+  fd.append('session_id', ST.sid);
+  allowed.forEach(f => fd.append('images', f));
+
+  setBadge(1, '上傳中', 'running');
+  try {
+    const res = await api('/api/upload', fd, true);
+    ST.images.push(...res.images);
+    renderThumbs();
+    document.getElementById('upload-info').style.display = '';
+    document.getElementById('upload-count').textContent = `${ST.images.length} 張圖片`;
+    document.getElementById('btn-analyze').disabled = ST.images.length === 0;
+    setBadge(1, `${ST.images.length} 張`, '');
+  } catch (e) {
+    alert('上傳失敗：' + e.message);
+    setBadge(1, '上傳失敗', '');
+  }
+}
+
+function renderThumbs() {
+  const grid = document.getElementById('thumb-grid');
+  grid.innerHTML = '';
+  ST.images.slice(-60).forEach(img => {
+    const card = document.createElement('div');
+    card.className = 'thumb-card';
+    card.innerHTML = `<img src="${imgUrl(img.thumb)}" alt="" loading="lazy">`;
+    grid.appendChild(card);
   });
-})();
+}
 
-/* ===== STAGE 3: 合併輸出 ===== */
-(function() {
-  const zone = document.getElementById("s3-zone");
-  const input = document.getElementById("s3-input");
-  const fileCount = document.getElementById("s3-filecount");
-  const btnMerge = document.getElementById("s3-btn-merge");
-  const btnDlPng = document.getElementById("s3-btn-dl-png");
-  const btnDlPdf = document.getElementById("s3-btn-dl-pdf");
-  const progressWrap = document.getElementById("s3-progress");
-  const statusEl = document.getElementById("s3-status");
-  const resultsPanel = document.getElementById("s3-results");
-  const orderList = document.getElementById("s3-order-list");
+/* ════════════════════════════════════════════════════════════════════════════
+   STAGE 2 – Series
+════════════════════════════════════════════════════════════════════════════ */
+function renderSeries() {
+  const wrap = document.getElementById('series-container');
+  wrap.innerHTML = '';
+  const container = document.createElement('div');
+  container.className = 'series-container';
+  wrap.appendChild(container);
 
-  let sessionId = null;
+  ST.series.forEach(s => container.appendChild(makeSeriesCard(s)));
 
-  setupDragDrop(zone);
+  document.getElementById('btn-to-crop').disabled = false;
+  setBadge(2, `${ST.series.length} 個系列`, '');
+}
 
-  input.addEventListener("change", () => {
-    const n = input.files.length;
-    if (n > 0) {
-      fileCount.textContent = formatFileCount(n);
-      fileCount.style.display = "block";
-      btnMerge.disabled = false;
-      setStatus(statusEl, "");
+function makeSeriesCard(s) {
+  const card = document.createElement('div');
+  card.className = 'series-card open';
+  card.dataset.sid = s.id;
+
+  const header = document.createElement('div');
+  header.className = 'series-card-header';
+  header.innerHTML = `
+    <span class="series-chevron">›</span>
+    <input class="series-name-input" value="${escHtml(s.name)}" data-sid="${s.id}">
+    <span class="series-count">${s.image_ids.length} 張</span>
+    <button class="btn btn-danger btn-sm" data-del="${s.id}">刪除</button>
+  `;
+  header.querySelector('.series-chevron').addEventListener('click', () => {
+    card.classList.toggle('open');
+  });
+  header.querySelector('[data-del]').addEventListener('click', e => {
+    e.stopPropagation();
+    deleteSeries(s.id);
+  });
+  header.querySelector('.series-name-input').addEventListener('change', e => {
+    s.name = e.target.value;
+    syncSeriesState();
+  });
+
+  const body = document.createElement('div');
+  body.className = 'series-body';
+  const thumbs = document.createElement('div');
+  thumbs.className = 'series-thumbs';
+
+  s.image_ids.forEach(id => {
+    const img = ST.images.find(i => i.id === id);
+    if (!img) return;
+    const t = document.createElement('div');
+    t.className = 'series-thumb';
+    t.dataset.imgId = id;
+    t.innerHTML = `
+      <img src="${imgUrl(img.thumb)}" alt="" loading="lazy">
+      <div class="st-move">
+        <button class="tc-move-btn" data-img="${id}">移至...</button>
+      </div>`;
+    t.querySelector('.tc-move-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      showMoveMenu(e.currentTarget, id, s.id);
+    });
+    thumbs.appendChild(t);
+  });
+
+  body.appendChild(thumbs);
+  card.appendChild(header);
+  card.appendChild(body);
+  return card;
+}
+
+function deleteSeries(sid) {
+  const s = ST.series.find(x => x.id === sid);
+  if (!s) return;
+  // Move images to first other series or create unassigned
+  const others = ST.series.filter(x => x.id !== sid);
+  if (others.length === 0) {
+    // Can't delete last series
+    return;
+  }
+  const target = others[0];
+  target.image_ids.push(...s.image_ids);
+  ST.series = others;
+  syncSeriesState();
+  renderSeries();
+}
+
+function addNewSeries() {
+  const id = `s_${Date.now()}`;
+  ST.series.push({ id, name: `新系列 ${ST.series.length + 1}`, crop: { top: 0, bottom: 0, left: 0, right: 0 }, image_ids: [] });
+  syncSeriesState();
+  renderSeries();
+}
+
+function syncSeriesState() {
+  const idToSeries = {};
+  ST.series.forEach(s => s.image_ids.forEach(id => { idToSeries[id] = s.id; }));
+  ST.images.forEach(img => { img.series_id = idToSeries[img.id] || null; });
+  // Auto-update count badges in cards
+  document.querySelectorAll('.series-card').forEach(card => {
+    const sid = card.dataset.sid;
+    const s = ST.series.find(x => x.id === sid);
+    if (s) {
+      const badge = card.querySelector('.series-count');
+      if (badge) badge.textContent = `${s.image_ids.length} 張`;
     }
   });
+}
 
-  btnMerge.addEventListener("click", async () => {
-    if (!input.files.length) return;
-    btnMerge.disabled = true;
-    btnDlPng.disabled = true;
-    btnDlPdf.disabled = true;
-    showProgress(progressWrap);
-    setStatus(statusEl, "上傳中...");
+async function saveSeriesAndContinue() {
+  try {
+    await api('/api/series/update', { session_id: ST.sid, series: ST.series });
+  } catch (e) { /* non-fatal */ }
+  setBadge(2, '完成', 'done');
+  unlockStage(3);
+  renderCropEditors();
+  scrollTo('s3');
+}
 
+/* ── Move menu ───────────────────────────────────────────────────────────── */
+let _moveCleanup = null;
+function showMoveMenu(btn, imgId, currentSid) {
+  const menu = document.getElementById('move-menu');
+  const items = document.getElementById('move-menu-items');
+  items.innerHTML = `<div class="move-menu-title">移至系列</div>`;
+  ST.series.forEach(s => {
+    if (s.id === currentSid) return;
+    const b = document.createElement('button');
+    b.className = 'move-menu-item';
+    b.textContent = s.name;
+    b.addEventListener('click', () => {
+      moveImage(imgId, currentSid, s.id);
+      menu.style.display = 'none';
+    });
+    items.appendChild(b);
+  });
+
+  const r = btn.getBoundingClientRect();
+  menu.style.top = (r.bottom + 4 + window.scrollY) + 'px';
+  menu.style.left = r.left + 'px';
+  menu.style.display = '';
+
+  if (_moveCleanup) _moveCleanup();
+  const close = e => {
+    if (!menu.contains(e.target)) {
+      menu.style.display = 'none';
+      document.removeEventListener('click', close);
+    }
+  };
+  setTimeout(() => document.addEventListener('click', close), 10);
+  _moveCleanup = () => document.removeEventListener('click', close);
+}
+
+function moveImage(imgId, fromSid, toSid) {
+  const from = ST.series.find(s => s.id === fromSid);
+  const to = ST.series.find(s => s.id === toSid);
+  if (!from || !to) return;
+  from.image_ids = from.image_ids.filter(id => id !== imgId);
+  to.image_ids.push(imgId);
+  syncSeriesState();
+  renderSeries();
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   STAGE 3 – Crop settings
+════════════════════════════════════════════════════════════════════════════ */
+function renderCropEditors() {
+  const wrap = document.getElementById('crop-editors');
+  wrap.innerHTML = '';
+  setBadge(3, '設定中', 'running');
+
+  ST.series.forEach(s => {
+    if (!s.image_ids.length) return;
+    const repImg = ST.images.find(img => img.id === s.image_ids[0]);
+    if (!repImg) return;
+    wrap.appendChild(makeCropEditor(s, repImg));
+  });
+
+  document.getElementById('btn-apply-crop').disabled = false;
+}
+
+function makeCropEditor(s, repImg) {
+  const crop = s.crop || { top: 0, bottom: 0, left: 0, right: 0 };
+  const iw = repImg.width || 1000;
+  const ih = repImg.height || 1000;
+  const maxH = Math.floor(ih / 2);
+  const maxW = Math.floor(iw / 2);
+
+  const div = document.createElement('div');
+  div.className = 'crop-editor';
+  div.dataset.sid = s.id;
+  div.innerHTML = `
+    <div class="crop-editor-title">${escHtml(s.name)}（${s.image_ids.length} 張）</div>
+    <div class="crop-layout">
+      <div class="crop-preview-wrap" id="cpw-${s.id}">
+        <img id="cimg-${s.id}" src="${imgUrl(repImg.thumb)}" alt="" crossorigin>
+        <div class="crop-shade top"  id="cst-${s.id}"></div>
+        <div class="crop-shade bottom" id="csb-${s.id}"></div>
+        <div class="crop-shade left"   id="csl-${s.id}"></div>
+        <div class="crop-shade right"  id="csr-${s.id}"></div>
+      </div>
+      <div class="crop-controls">
+        ${makeCropRow('top', '上方', crop.top, maxH, s.id)}
+        ${makeCropRow('bottom', '下方', crop.bottom, maxH, s.id)}
+        ${makeCropRow('left', '左側', crop.left, maxW, s.id)}
+        ${makeCropRow('right', '右側', crop.right, maxW, s.id)}
+        <div class="hint-text" style="margin-top:.5rem">單位：像素（圖片尺寸 ${iw}×${ih}）</div>
+        <button class="btn btn-secondary btn-sm crop-apply-btn" data-sid="${s.id}">✓ 套用到此系列</button>
+      </div>
+    </div>`;
+
+  // Wire sliders
+  ['top', 'bottom', 'left', 'right'].forEach(side => {
+    const slider = div.querySelector(`#cr-${s.id}-${side}`);
+    const valInput = div.querySelector(`#cv-${s.id}-${side}`);
+    const sync = () => {
+      const v = +slider.value;
+      valInput.value = v;
+      crop[side] = v;
+      updateCropOverlay(s.id, crop, repImg);
+    };
+    slider.addEventListener('input', sync);
+    valInput.addEventListener('change', () => {
+      slider.value = valInput.value;
+      sync();
+    });
+  });
+
+  div.querySelector('.crop-apply-btn').addEventListener('click', async () => {
+    const btn = div.querySelector('.crop-apply-btn');
+    btn.disabled = true;
+    btn.textContent = '儲存中...';
     try {
-      const formData = new FormData();
-      for (const file of input.files) formData.append("images", file);
-
-      const uploadRes = await fetch("/api/upload-stage3", { method: "POST", body: formData });
-      const uploadData = await uploadRes.json();
-      if (!uploadRes.ok) throw new Error(uploadData.error || "上傳失敗");
-      sessionId = uploadData.session_id;
-      setStatus(statusEl, `已上傳 ${uploadData.count} 張，合併中...`);
-
-      const layout = document.querySelector('input[name="s3-layout"]:checked')?.value || "vertical";
-      const mergeRes = await fetch("/api/merge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId, layout }),
-      });
-      const mergeData = await mergeRes.json();
-      if (!mergeRes.ok) throw new Error(mergeData.error || "合併失敗");
-
-      orderList.innerHTML = "";
-      mergeData.order.forEach((fname, i) => {
-        const div = document.createElement("div");
-        div.className = "order-item";
-        div.innerHTML = `<span class="order-num">${i + 1}</span><span>${fname}</span>`;
-        orderList.appendChild(div);
-      });
-      showPanel(resultsPanel);
-      hideProgress(progressWrap);
-      setStatus(statusEl, `✓ 合併完成！共 ${mergeData.order.length} 張圖片`, "success");
-      btnDlPng.disabled = false;
-      btnDlPdf.disabled = false;
-    } catch (err) {
-      hideProgress(progressWrap);
-      setStatus(statusEl, `❌ 錯誤：${err.message}`, "error");
-      btnMerge.disabled = false;
+      await api('/api/crop/set', { session_id: ST.sid, series_id: s.id, crop: { ...crop } });
+      btn.textContent = '✓ 已儲存';
+      setTimeout(() => { btn.textContent = '✓ 套用到此系列'; btn.disabled = false; }, 1500);
+    } catch {
+      btn.disabled = false;
+      btn.textContent = '✓ 套用到此系列';
     }
   });
 
-  btnDlPng.addEventListener("click", () => {
-    if (!sessionId) return;
-    window.location.href = `/api/download/merged/${sessionId}/png`;
+  // Initial overlay
+  const img = div.querySelector(`#cimg-${s.id}`);
+  img.addEventListener('load', () => updateCropOverlay(s.id, crop, repImg));
+  if (img.complete) updateCropOverlay(s.id, crop, repImg);
+
+  return div;
+}
+
+function makeCropRow(side, label, val, max, sid) {
+  return `<div class="crop-row">
+    <label>${label}</label>
+    <input type="range" id="cr-${sid}-${side}" min="0" max="${max}" value="${val}" step="1">
+    <input type="number" class="crop-val" id="cv-${sid}-${side}" min="0" max="${max}" value="${val}">
+  </div>`;
+}
+
+function updateCropOverlay(sid, crop, repImg) {
+  const imgEl = document.getElementById(`cimg-${sid}`);
+  if (!imgEl) return;
+  const rw = imgEl.offsetWidth || imgEl.naturalWidth || 240;
+  const rh = imgEl.offsetHeight || imgEl.naturalHeight || 320;
+  const iw = repImg.width || 1;
+  const ih = repImg.height || 1;
+  const scaleX = rw / iw;
+  const scaleY = rh / ih;
+
+  const tp = crop.top * scaleY;
+  const bp = crop.bottom * scaleY;
+  const lp = crop.left * scaleX;
+  const rp = crop.right * scaleX;
+
+  const st = document.getElementById(`cst-${sid}`);
+  const sb = document.getElementById(`csb-${sid}`);
+  const sl = document.getElementById(`csl-${sid}`);
+  const sr = document.getElementById(`csr-${sid}`);
+  if (!st) return;
+
+  st.style.height = tp + 'px';
+  sb.style.height = bp + 'px';
+  sl.style.top = tp + 'px';
+  sl.style.bottom = bp + 'px';
+  sl.style.width = lp + 'px';
+  sr.style.top = tp + 'px';
+  sr.style.bottom = bp + 'px';
+  sr.style.width = rp + 'px';
+}
+
+async function applyCrop() {
+  setBadge(4, '裁切中', 'running');
+  document.getElementById('crop-fill').style.width = '30%';
+  document.getElementById('crop-status').textContent = '套用裁切設定中...';
+
+  try {
+    const res = await api('/api/crop/apply', { session_id: ST.sid });
+    // Update local state
+    res.images.forEach(u => {
+      const img = ST.images.find(i => i.id === u.id);
+      if (img) img.cropped = u.cropped;
+    });
+
+    document.getElementById('crop-fill').style.width = '100%';
+    document.getElementById('crop-status').textContent = `完成，已裁切 ${res.updated} 張圖片`;
+    setBadge(3, '完成', 'done');
+    setBadge(4, '完成', 'done');
+
+    // Show cropped thumbnails
+    const grid = document.getElementById('crop-result-grid');
+    grid.innerHTML = '';
+    grid.style.display = '';
+    ST.images.slice(0, 20).forEach(img => {
+      const rel = img.cropped || img.thumb;
+      const c = document.createElement('div');
+      c.className = 'thumb-card';
+      c.innerHTML = `<img src="${imgUrl(rel)}" alt="" loading="lazy">`;
+      grid.appendChild(c);
+    });
+
+    document.getElementById('btn-to-sort').disabled = false;
+  } catch (e) {
+    document.getElementById('crop-status').textContent = '裁切失敗：' + e.message;
+    setBadge(4, '錯誤', '');
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   STAGE 5 – Sort
+════════════════════════════════════════════════════════════════════════════ */
+async function initSort() {
+  setBadge(5, '排序中', 'running');
+  try {
+    const res = await api('/api/sort/suggest', { session_id: ST.sid });
+    ST.series = res.series || ST.series;
+    renderSortArea();
+    setBadge(5, '拖曳排序', '');
+  } catch {
+    renderSortArea();
+    setBadge(5, '拖曳排序', '');
+  }
+}
+
+function renderSortArea() {
+  const area = document.getElementById('sort-area');
+  area.innerHTML = '';
+
+  ST.series.forEach(s => {
+    if (!s.image_ids.length) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'sort-series';
+    wrap.innerHTML = `<div class="sort-series-title">${escHtml(s.name)}</div>`;
+    const list = document.createElement('div');
+    list.className = 'sort-list';
+    list.dataset.sid = s.id;
+
+    s.image_ids.forEach(id => {
+      const img = ST.images.find(i => i.id === id);
+      if (!img) return;
+      const item = document.createElement('div');
+      item.className = 'sort-item';
+      item.draggable = true;
+      item.dataset.id = id;
+      const rel = img.cropped || img.thumb;
+      item.innerHTML = `<img src="${imgUrl(rel)}" alt="" loading="lazy">`;
+      bindDrag(item, list);
+      list.appendChild(item);
+    });
+
+    wrap.appendChild(list);
+    area.appendChild(wrap);
+  });
+}
+
+function bindDrag(item, list) {
+  item.addEventListener('dragstart', e => {
+    e.dataTransfer.setData('text/plain', item.dataset.id);
+    item.classList.add('dragging');
+    list.dataset.draggingSid = list.dataset.sid;
+  });
+  item.addEventListener('dragend', () => {
+    item.classList.remove('dragging');
+    document.querySelectorAll('.sort-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+    saveSortOrder();
+  });
+  item.addEventListener('dragover', e => {
+    e.preventDefault();
+    document.querySelectorAll('.sort-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+    item.classList.add('drag-over');
+    const dragging = list.querySelector('.dragging');
+    if (dragging && dragging !== item) {
+      const rect = item.getBoundingClientRect();
+      const midX = rect.left + rect.width / 2;
+      if (e.clientX < midX) list.insertBefore(dragging, item);
+      else list.insertBefore(dragging, item.nextSibling);
+    }
+  });
+}
+
+function saveSortOrder() {
+  const order = {};
+  document.querySelectorAll('.sort-list').forEach(list => {
+    const sid = list.dataset.sid;
+    order[sid] = [...list.querySelectorAll('.sort-item')].map(el => el.dataset.id);
+    const s = ST.series.find(x => x.id === sid);
+    if (s) s.image_ids = order[sid];
+  });
+  api('/api/sort/save', { session_id: ST.sid, order }).catch(() => {});
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   STAGE 6 – Layout
+════════════════════════════════════════════════════════════════════════════ */
+function initLayout() {
+  updateLayoutCalc();
+  document.querySelectorAll('input[name=ipp]').forEach(r => {
+    r.addEventListener('change', updateLayoutCalc);
+  });
+}
+
+function updateLayoutCalc() {
+  const ipp = +getIpp();
+  const total = ST.images.length;
+  const pages = Math.ceil(total / ipp);
+  document.getElementById('layout-calc').textContent =
+    `共 ${total} 張圖片，設定每頁 ${ipp} 張 → 預計 ${pages} 頁`;
+}
+
+function getIpp() {
+  const checked = document.querySelector('input[name=ipp]:checked');
+  return checked ? +checked.value : 4;
+}
+
+async function generateLayout() {
+  const ipp = getIpp();
+  setBadge(6, '排版中', 'running');
+  document.getElementById('btn-generate').disabled = true;
+  document.getElementById('btn-generate').textContent = '排版中...';
+  try {
+    const res = await api('/api/layout/generate', {
+      session_id: ST.sid,
+      images_per_page: ipp,
+    });
+    ST.layoutPages = res.pages;
+    ST.imagesPerPage = ipp;
+    renderLayoutPreview(res.pages, 'layout-preview-grid');
+    setBadge(6, `${res.total_pages} 頁`, 'done');
+    unlockStage(7);
+    renderLayoutPreview(res.pages, 'export-preview');
+    setBadge(7, `${res.total_pages} 頁`, '');
+    scrollTo('s7');
+  } catch (e) {
+    alert('排版失敗：' + e.message);
+    setBadge(6, '錯誤', '');
+  } finally {
+    document.getElementById('btn-generate').disabled = false;
+    document.getElementById('btn-generate').textContent = '開始排版 →';
+  }
+}
+
+function renderLayoutPreview(pages, containerId) {
+  const wrap = document.getElementById(containerId);
+  wrap.innerHTML = '';
+  pages.forEach((rel, i) => {
+    const card = document.createElement('div');
+    card.className = 'page-card';
+    card.innerHTML = `<img src="${imgUrl(rel)}" alt="第${i+1}頁" loading="lazy">
+                      <div class="page-label">第 ${i + 1} 頁</div>`;
+    wrap.appendChild(card);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   STAGE 7 – Export
+════════════════════════════════════════════════════════════════════════════ */
+function initExport() {
+  document.getElementById('btn-dl-png').addEventListener('click', () => {
+    setBadge(7, '下載中', 'running');
+    window.location.href = `/api/export/png?session_id=${ST.sid}`;
+    setTimeout(() => setBadge(7, '完成', 'done'), 2000);
+  });
+  document.getElementById('btn-dl-pdf').addEventListener('click', () => {
+    setBadge(7, '下載中', 'running');
+    window.location.href = `/api/export/pdf?session_id=${ST.sid}`;
+    setTimeout(() => setBadge(7, '完成', 'done'), 3000);
+  });
+}
+
+/* ── Utils ────────────────────────────────────────────────────────────────── */
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Boot
+════════════════════════════════════════════════════════════════════════════ */
+(async () => {
+  const res = await fetch('/api/session/new', { method: 'POST' });
+  const { session_id } = await res.json();
+  ST.sid = session_id;
+
+  initStage1();
+  initLayout();
+  initExport();
+
+  document.getElementById('btn-add-series').addEventListener('click', addNewSeries);
+  document.getElementById('btn-to-crop').addEventListener('click', saveSeriesAndContinue);
+
+  document.getElementById('btn-apply-crop').addEventListener('click', async () => {
+    setBadge(3, '完成', 'done');
+    unlockStage(4);
+    scrollTo('s4');
+    await applyCrop();
   });
 
-  btnDlPdf.addEventListener("click", () => {
-    if (!sessionId) return;
-    window.location.href = `/api/download/merged/${sessionId}/pdf`;
+  document.getElementById('btn-to-sort').addEventListener('click', async () => {
+    setBadge(4, '完成', 'done');
+    unlockStage(5);
+    scrollTo('s5');
+    await initSort();
   });
+
+  document.getElementById('btn-to-layout').addEventListener('click', () => {
+    saveSortOrder();
+    setBadge(5, '完成', 'done');
+    unlockStage(6);
+    scrollTo('s6');
+    updateLayoutCalc();
+  });
+
+  document.getElementById('btn-generate').addEventListener('click', generateLayout);
 })();

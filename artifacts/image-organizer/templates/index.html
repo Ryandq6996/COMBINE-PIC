@@ -1,164 +1,155 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 圖片整理平台</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
 
 <header>
-  <div class="logo">✦ AI 圖片整理平台</div>
-  <div class="subtitle">批次 OCR 命名・相似度分析・圖片合併輸出</div>
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="7" height="7" rx="1.5" fill="#5b8dee"/><rect x="11" y="2" width="7" height="7" rx="1.5" fill="#5b8dee" opacity=".6"/><rect x="2" y="11" width="7" height="7" rx="1.5" fill="#5b8dee" opacity=".6"/><rect x="11" y="11" width="7" height="7" rx="1.5" fill="#5b8dee" opacity=".3"/></svg>
+    AI 圖片整理平台
+  </div>
+  <nav class="step-nav" id="step-nav">
+    <div class="step-item active" data-stage="1"><span class="sn">①</span><span class="sl">上傳</span></div>
+    <span class="step-arr">›</span>
+    <div class="step-item" data-stage="2"><span class="sn">②</span><span class="sl">系列分析</span></div>
+    <span class="step-arr">›</span>
+    <div class="step-item" data-stage="3"><span class="sn">③</span><span class="sl">裁切設定</span></div>
+    <span class="step-arr">›</span>
+    <div class="step-item" data-stage="4"><span class="sn">④</span><span class="sl">套用裁切</span></div>
+    <span class="step-arr">›</span>
+    <div class="step-item" data-stage="5"><span class="sn">⑤</span><span class="sl">排序</span></div>
+    <span class="step-arr">›</span>
+    <div class="step-item" data-stage="6"><span class="sn">⑥</span><span class="sl">排版</span></div>
+    <span class="step-arr">›</span>
+    <div class="step-item" data-stage="7"><span class="sn">⑦</span><span class="sl">匯出</span></div>
+  </nav>
 </header>
 
-<div class="container">
-  <div class="stages">
+<main id="main">
 
-    <!-- ===== 階段一：OCR 命名 ===== -->
-    <div class="stage-card stage-1">
-      <div class="stage-header">
-        <div class="stage-badge">①</div>
-        <div>
-          <div class="stage-title">OCR 文字辨識與自動命名</div>
-          <div class="stage-desc">上傳圖片 → 辨識文字 → 產生有意義的檔名 → 下載</div>
-        </div>
-      </div>
-      <div class="stage-body">
-        <div class="upload-zone" id="s1-zone">
-          <input type="file" id="s1-input" multiple accept=".png,.jpg,.jpeg" />
-          <div class="upload-icon">🖼️</div>
-          <div class="upload-text"><strong>點擊選取</strong>或拖曳圖片至此</div>
-          <div class="upload-text">支援 PNG・JPG・JPEG，可一次大量上傳</div>
-        </div>
-        <div class="file-count" id="s1-filecount"></div>
-
-        <div class="actions">
-          <button class="btn btn-primary" id="s1-btn-ocr" disabled>
-            🔍 開始 OCR 辨識
-          </button>
-          <button class="btn btn-success" id="s1-btn-download" disabled>
-            ⬇ 下載重新命名圖片
-          </button>
-        </div>
-
-        <div class="progress-bar-wrap" id="s1-progress">
-          <div class="progress-bar" style="width: 100%"></div>
-        </div>
-        <div class="status-msg" id="s1-status"></div>
-
-        <div class="results-panel" id="s1-results">
-          <h4>命名結果預覽</h4>
-          <table class="ocr-table">
-            <thead>
-              <tr>
-                <th>原始檔名</th>
-                <th></th>
-                <th>新檔名</th>
-              </tr>
-            </thead>
-            <tbody id="s1-result-body"></tbody>
-          </table>
-        </div>
-      </div>
+  <!-- ① 上傳 -->
+  <section class="stage active" id="s1">
+    <div class="stage-header">
+      <div class="sh-left"><span class="stage-num">①</span><h2>上傳圖片</h2></div>
+      <span class="badge" id="s1-badge">未開始</span>
     </div>
-
-    <!-- ===== 階段二：相似度分析 ===== -->
-    <div class="stage-card stage-2">
-      <div class="stage-header">
-        <div class="stage-badge">②</div>
-        <div>
-          <div class="stage-title">圖片相似度分析與分組</div>
-          <div class="stage-desc">上傳圖片（可上傳第①階段結果）→ 分析相似度 → 自動分組 → 下載</div>
-        </div>
-      </div>
-      <div class="stage-body">
-        <div class="upload-zone" id="s2-zone">
-          <input type="file" id="s2-input" multiple accept=".png,.jpg,.jpeg" />
-          <div class="upload-icon">🔗</div>
-          <div class="upload-text"><strong>點擊選取</strong>或拖曳圖片至此</div>
-          <div class="upload-text">分析連續截圖、重複圖片、相似內容</div>
-        </div>
-        <div class="file-count" id="s2-filecount"></div>
-
-        <div class="actions">
-          <button class="btn btn-primary" id="s2-btn-analyze" disabled>
-            🔬 開始分析
-          </button>
-          <button class="btn btn-success" id="s2-btn-download" disabled>
-            ⬇ 下載分組結果
-          </button>
-        </div>
-
-        <div class="progress-bar-wrap" id="s2-progress">
-          <div class="progress-bar" style="width: 100%"></div>
-        </div>
-        <div class="status-msg" id="s2-status"></div>
-
-        <div class="results-panel" id="s2-results">
-          <h4>分組結果</h4>
-          <div class="group-list" id="s2-group-list"></div>
-        </div>
-      </div>
+    <div class="dropzone" id="dropzone">
+      <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="rgba(91,141,238,.08)"/><path d="M24 14v14M17 21l7-7 7 7" stroke="#5b8dee" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 34h24" stroke="#5b8dee" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <p class="dz-title">點擊選取或拖曳圖片至此</p>
+      <p class="dz-hint">支援 PNG、JPG、JPEG，可一次大量上傳</p>
+      <input type="file" id="file-input" multiple accept=".png,.jpg,.jpeg" style="display:none">
     </div>
-
-    <!-- ===== 階段三：合併輸出 ===== -->
-    <div class="stage-card stage-3">
-      <div class="stage-header">
-        <div class="stage-badge">③</div>
-        <div>
-          <div class="stage-title">圖片排序與合併輸出</div>
-          <div class="stage-desc">上傳圖片（可上傳第②階段結果）→ 自動排序 → 合併長圖 → 下載 PNG / PDF</div>
-        </div>
-      </div>
-      <div class="stage-body">
-        <div class="upload-zone" id="s3-zone">
-          <input type="file" id="s3-input" multiple accept=".png,.jpg,.jpeg" />
-          <div class="upload-icon">📄</div>
-          <div class="upload-text"><strong>點擊選取</strong>或拖曳圖片至此</div>
-          <div class="upload-text">自動判斷順序，合併成長圖 PNG 或 PDF</div>
-        </div>
-        <div class="file-count" id="s3-filecount"></div>
-
-        <div class="layout-select" id="s3-layout-wrap">
-          <label class="layout-label">合併方式：</label>
-          <label class="layout-option"><input type="radio" name="s3-layout" value="vertical" checked> 垂直長圖</label>
-          <label class="layout-option"><input type="radio" name="s3-layout" value="grid2x2"> 2×2 正方格</label>
-          <label class="layout-option"><input type="radio" name="s3-layout" value="grid3x3"> 3×3 九宮格</label>
-        </div>
-
-        <div class="actions">
-          <button class="btn btn-primary" id="s3-btn-merge" disabled>
-            🔀 開始合併
-          </button>
-          <button class="btn btn-success" id="s3-btn-dl-png" disabled>
-            ⬇ 下載 PNG
-          </button>
-          <button class="btn btn-outline" id="s3-btn-dl-pdf" disabled>
-            ⬇ 下載 PDF
-          </button>
-        </div>
-
-        <div class="progress-bar-wrap" id="s3-progress">
-          <div class="progress-bar" style="width: 100%"></div>
-        </div>
-        <div class="status-msg" id="s3-status"></div>
-
-        <div class="results-panel" id="s3-results">
-          <h4>合併順序預覽</h4>
-          <div class="order-list" id="s3-order-list"></div>
-          <hr class="divider" />
-          <div style="font-size:0.8rem;color:var(--text-muted)">合併完成後請點擊上方下載按鈕</div>
-        </div>
-      </div>
+    <div id="upload-info" class="upload-info" style="display:none">
+      <span id="upload-count" class="count-badge">0 張</span>
     </div>
+    <div class="thumb-grid" id="thumb-grid"></div>
+    <div class="stage-footer">
+      <button class="btn btn-primary" id="btn-analyze" disabled>開始分析圖片系列 →</button>
+    </div>
+  </section>
 
-  </div>
+  <!-- ② 系列分析 -->
+  <section class="stage locked" id="s2">
+    <div class="stage-header">
+      <div class="sh-left"><span class="stage-num">②</span><h2>圖片系列</h2></div>
+      <span class="badge" id="s2-badge">等待中</span>
+    </div>
+    <div id="series-container"></div>
+    <div class="stage-footer">
+      <button class="btn btn-secondary" id="btn-add-series">+ 新增系列</button>
+      <button class="btn btn-primary" id="btn-to-crop" disabled>開始裁切設定 →</button>
+    </div>
+  </section>
+
+  <!-- ③ 裁切設定 -->
+  <section class="stage locked" id="s3">
+    <div class="stage-header">
+      <div class="sh-left"><span class="stage-num">③</span><h2>裁切設定</h2></div>
+      <span class="badge" id="s3-badge">等待中</span>
+    </div>
+    <p class="hint-text">為每個系列設定要裁掉的邊距（像素），會套用到系列內所有圖片。若不需裁切保留預設 0 即可。</p>
+    <div id="crop-editors"></div>
+    <div class="stage-footer">
+      <button class="btn btn-primary" id="btn-apply-crop" disabled>開始裁切 →</button>
+    </div>
+  </section>
+
+  <!-- ④ 套用裁切 -->
+  <section class="stage locked" id="s4">
+    <div class="stage-header">
+      <div class="sh-left"><span class="stage-num">④</span><h2>套用裁切</h2></div>
+      <span class="badge" id="s4-badge">等待中</span>
+    </div>
+    <div class="progress-wrap" id="crop-progress">
+      <div class="progress-bar"><div class="progress-fill" id="crop-fill" style="width:0%"></div></div>
+      <p id="crop-status">準備中...</p>
+    </div>
+    <div id="crop-result-grid" class="thumb-grid" style="display:none"></div>
+    <div class="stage-footer">
+      <button class="btn btn-primary" id="btn-to-sort" disabled>開始排序 →</button>
+    </div>
+  </section>
+
+  <!-- ⑤ 排序 -->
+  <section class="stage locked" id="s5">
+    <div class="stage-header">
+      <div class="sh-left"><span class="stage-num">⑤</span><h2>圖片排序</h2></div>
+      <span class="badge" id="s5-badge">等待中</span>
+    </div>
+    <p class="hint-text">拖曳調整每個系列內的圖片順序，確認後按下一步。</p>
+    <div id="sort-area"></div>
+    <div class="stage-footer">
+      <button class="btn btn-primary" id="btn-to-layout">開始排版合併 →</button>
+    </div>
+  </section>
+
+  <!-- ⑥ 排版 -->
+  <section class="stage locked" id="s6">
+    <div class="stage-header">
+      <div class="sh-left"><span class="stage-num">⑥</span><h2>排版合併</h2></div>
+      <span class="badge" id="s6-badge">等待中</span>
+    </div>
+    <div class="layout-config">
+      <span class="config-label">每頁張數：</span>
+      <div class="ipp-options">
+        <label class="ipp-opt"><input type="radio" name="ipp" value="2"> <span>2 張<small>橫排</small></span></label>
+        <label class="ipp-opt"><input type="radio" name="ipp" value="3"> <span>3 張<small>橫排</small></span></label>
+        <label class="ipp-opt"><input type="radio" name="ipp" value="4" checked> <span>4 張<small>2×2</small></span></label>
+        <label class="ipp-opt"><input type="radio" name="ipp" value="6"> <span>6 張<small>3×2</small></span></label>
+      </div>
+      <p id="layout-calc" class="hint-text"></p>
+    </div>
+    <div id="layout-preview-grid" class="layout-preview"></div>
+    <div class="stage-footer">
+      <button class="btn btn-primary" id="btn-generate">開始排版 →</button>
+    </div>
+  </section>
+
+  <!-- ⑦ 匯出 -->
+  <section class="stage locked" id="s7">
+    <div class="stage-header">
+      <div class="sh-left"><span class="stage-num">⑦</span><h2>匯出</h2></div>
+      <span class="badge done" id="s7-badge">等待中</span>
+    </div>
+    <div id="export-preview" class="layout-preview"></div>
+    <div class="stage-footer export-footer">
+      <button class="btn btn-success" id="btn-dl-png">↓ 下載 PNG（ZIP）</button>
+      <button class="btn btn-success" id="btn-dl-pdf">↓ 下載 PDF</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- Move-to dropdown -->
+<div id="move-menu" class="move-menu" style="display:none">
+  <div id="move-menu-items"></div>
 </div>
 
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="/static/js/app.js"></script>
 </body>
 </html>

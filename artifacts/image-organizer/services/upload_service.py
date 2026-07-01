@@ -1,55 +1,68 @@
 import os
 import uuid
-from werkzeug.utils import secure_filename
-from config import UPLOAD_FOLDER, ALLOWED_EXTENSIONS
+from PIL import Image
+from services import state as state_svc
+
+ALLOWED = {'.png', '.jpg', '.jpeg'}
 
 
-def allowed_file(filename):
-    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+def save_uploads(session_id, files, upload_dir):
+    orig_dir = os.path.join(upload_dir, session_id, 'originals')
+    thumb_dir = os.path.join(upload_dir, session_id, 'thumbs')
+    os.makedirs(orig_dir, exist_ok=True)
+    os.makedirs(thumb_dir, exist_ok=True)
 
-
-def save_uploaded_files(files, session_id):
-    session_dir = os.path.join(UPLOAD_FOLDER, session_id)
-    os.makedirs(session_dir, exist_ok=True)
-
+    st = state_svc.get(session_id, upload_dir)
     saved = []
-    errors = []
 
-    for file in files:
-        if file.filename == "":
+    for f in files:
+        ext = os.path.splitext(f.filename)[1].lower()
+        if ext not in ALLOWED:
             continue
-        if not allowed_file(file.filename):
-            errors.append(f"{file.filename}: 不支援的格式（僅 PNG/JPG/JPEG）")
-            continue
+        img_id = uuid.uuid4().hex[:12]
+        safe_name = f'{img_id}{ext}'
+        orig_path = os.path.join(orig_dir, safe_name)
+        f.save(orig_path)
 
-        original_name = secure_filename(file.filename)
-        save_path = os.path.join(session_dir, original_name)
+        thumb_path = os.path.join(thumb_dir, safe_name)
+        _make_thumb(orig_path, thumb_path)
 
-        if os.path.exists(save_path):
-            base, ext = os.path.splitext(original_name)
-            original_name = f"{base}_{uuid.uuid4().hex[:6]}{ext}"
-            save_path = os.path.join(session_dir, original_name)
+        try:
+            with Image.open(orig_path) as img:
+                w, h = img.size
+        except Exception:
+            w, h = 0, 0
 
-        file.save(save_path)
-        saved.append({
-            "original_name": original_name,
-            "path": save_path,
-        })
+        record = {
+            'id': img_id,
+            'original': f'originals/{safe_name}',
+            'thumb': f'thumbs/{safe_name}',
+            'cropped': None,
+            'series_id': None,
+            'order': len(st['images']) + len(saved),
+            'filename': f.filename,
+            'width': w,
+            'height': h,
+        }
+        saved.append(record)
 
-    return {"session_id": session_id, "files": saved, "errors": errors}
+    st['images'].extend(saved)
+    state_svc.save(session_id, upload_dir, st)
+
+    return {
+        'saved': len(saved),
+        'total': len(st['images']),
+        'images': saved,
+    }
 
 
-def new_session_id():
-    return uuid.uuid4().hex
-
-
-def list_session_files(session_id, folder=None):
-    base = folder or UPLOAD_FOLDER
-    session_dir = os.path.join(base, session_id)
-    if not os.path.exists(session_dir):
-        return []
-    return sorted([
-        os.path.join(session_dir, f)
-        for f in os.listdir(session_dir)
-        if f.lower().endswith(tuple(ALLOWED_EXTENSIONS))
-    ])
+def _make_thumb(src, dst, max_w=280):
+    try:
+        with Image.open(src) as img:
+            img = img.convert('RGB')
+            ratio = max_w / img.width
+            h = max(1, int(img.height * ratio))
+            img = img.resize((max_w, h), Image.LANCZOS)
+            img.save(dst, 'JPEG', quality=75)
+    except Exception:
+        pass
