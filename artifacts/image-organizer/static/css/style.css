@@ -344,17 +344,18 @@ main {
 }
 .crop-preview-wrap {
   position: relative;
+  display: inline-block;  /* shrink-wrap to actual image size */
   flex-shrink: 0;
-  max-width: 240px;
   border-radius: 6px;
   overflow: hidden;
   background: #000;
 }
 .crop-preview-wrap img {
   display: block;
+  width: auto;
+  height: auto;
   max-width: 240px;
   max-height: 340px;
-  object-fit: contain;
 }
 .crop-shade {
   position: absolute;
