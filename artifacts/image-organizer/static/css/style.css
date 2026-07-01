@@ -563,6 +563,13 @@ main {
   color: var(--muted);
   border-bottom: 1px solid var(--border);
 }
+.move-menu-empty {
+  padding: .5rem 1rem;
+  font-size: .78rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.5;
+}
 
 /* ── Misc ────────────────────────────────────────────────────────────────── */
 .divider { height: 1px; background: var(--border); margin: .75rem 0; }

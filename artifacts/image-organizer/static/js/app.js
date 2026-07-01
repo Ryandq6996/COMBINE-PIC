@@ -299,9 +299,17 @@ function showMoveMenu(btn, imgId, currentSid) {
     items.appendChild(b);
   });
 
+  // Guard: no other series to move to
+  if (ST.series.filter(s => s.id !== currentSid).length === 0) {
+    items.innerHTML += '<div class="move-menu-empty">目前只有一個系列<br>請先新增其他系列</div>';
+  }
+
+  // position: fixed → use viewport coords only (no scrollY)
   const r = btn.getBoundingClientRect();
-  menu.style.top = (r.bottom + 4 + window.scrollY) + 'px';
-  menu.style.left = r.left + 'px';
+  const top = r.bottom + 4;
+  const left = Math.min(r.left, window.innerWidth - 180);
+  menu.style.top = top + 'px';
+  menu.style.left = left + 'px';
   menu.style.display = '';
 
   if (_moveCleanup) _moveCleanup();
