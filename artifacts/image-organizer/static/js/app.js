@@ -752,6 +752,11 @@ async function resetSession() {
   document.getElementById('btn-to-crop').addEventListener('click', saveSeriesAndContinue);
 
   document.getElementById('btn-apply-crop').addEventListener('click', async () => {
+    // Auto-save all series crop settings before applying (in case user skipped the per-series save button)
+    await Promise.all(ST.series.map(s =>
+      api('/api/crop/set', { session_id: ST.sid, series_id: s.id, crop: { ...(s.crop || {top:0,bottom:0,left:0,right:0}) } })
+        .catch(() => {})
+    ));
     setBadge(3, '完成', 'done');
     unlockStage(4);
     scrollTo('s4');
