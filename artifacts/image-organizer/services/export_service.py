@@ -44,3 +44,34 @@ def export_pdf(session_id, upload_dir):
         resolution=150,
     )
     return {'pdf_path': pdf_path}
+
+
+def export_series_zip(session_id, series_id, upload_dir):
+    """Zip the cropped (or original) images for a single series."""
+    st = state_svc.get(session_id, upload_dir)
+    export_dir = os.path.join(upload_dir, session_id, 'export')
+    os.makedirs(export_dir, exist_ok=True)
+
+    series = next((s for s in st.get('series', []) if s['id'] == series_id), None)
+    if not series:
+        raise ValueError('找不到系列')
+
+    id_to_img = {img['id']: img for img in st['images']}
+    safe_name = ''.join(c for c in series.get('name', series_id) if c.isalnum() or c in '-_')[:40] or series_id
+    zip_path = os.path.join(export_dir, f'{safe_name}.zip')
+
+    written = 0
+    with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for img_id in series.get('image_ids', []):
+            img = id_to_img.get(img_id)
+            if not img:
+                continue
+            rel = img.get('cropped') or img.get('path')
+            if not rel:
+                continue
+            full = os.path.join(upload_dir, session_id, rel)
+            if os.path.isfile(full):
+                zf.write(full, os.path.basename(full))
+                written += 1
+
+    return {'zip_path': zip_path, 'count': written, 'name': safe_name}

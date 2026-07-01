@@ -99,6 +99,24 @@ def export_png():
     return send_file(result['zip_path'], as_attachment=True, download_name='pages.zip')
 
 
+@app.route('/api/export/series_zip')
+def export_series_zip():
+    session_id = request.args.get('session_id')
+    series_id  = request.args.get('series_id')
+    if not session_id or not series_id:
+        return jsonify({'error': 'missing params'}), 400
+    try:
+        result = export_service.export_series_zip(session_id, series_id, UPLOAD_DIR)
+        return send_file(
+            result['zip_path'],
+            as_attachment=True,
+            download_name=f"{result['name']}.zip",
+            mimetype='application/zip'
+        )
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
+
+
 @app.route('/api/export/pdf')
 def export_pdf():
     sid = request.args.get('session_id')

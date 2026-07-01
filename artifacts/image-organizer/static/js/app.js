@@ -464,16 +464,32 @@ async function applyCrop() {
     setBadge(3, '完成', 'done');
     setBadge(4, '完成', 'done');
 
-    // Show cropped thumbnails
+    // Show per-series result cards with download buttons
     const grid = document.getElementById('crop-result-grid');
     grid.innerHTML = '';
     grid.style.display = '';
-    ST.images.slice(0, 20).forEach(img => {
-      const rel = img.cropped || img.thumb;
-      const c = document.createElement('div');
-      c.className = 'thumb-card';
-      c.innerHTML = `<img src="${imgUrl(rel)}" alt="" loading="lazy">`;
-      grid.appendChild(c);
+    ST.series.forEach(s => {
+      if (!s.image_ids.length) return;
+      const card = document.createElement('div');
+      card.className = 'series-result-card';
+
+      const thumbsHtml = s.image_ids.slice(0, 8).map(id => {
+        const img = ST.images.find(i => i.id === id);
+        if (!img) return '';
+        const rel = img.cropped || img.thumb;
+        return `<img src="${imgUrl(rel)}" alt="" loading="lazy">`;
+      }).join('');
+
+      card.innerHTML = `
+        <div class="src-header">
+          <span class="src-name">${escHtml(s.name)}</span>
+          <span class="src-count">${s.image_ids.length} 張</span>
+          <a class="btn btn-secondary btn-sm src-dl"
+             href="/api/export/series_zip?session_id=${ST.sid}&series_id=${s.id}"
+             download>⬇ 下載此系列</a>
+        </div>
+        <div class="src-thumbs">${thumbsHtml}</div>`;
+      grid.appendChild(card);
     });
 
     document.getElementById('btn-to-sort').disabled = false;
