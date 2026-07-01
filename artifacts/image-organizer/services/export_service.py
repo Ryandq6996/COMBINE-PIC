@@ -57,7 +57,9 @@ def export_series_zip(session_id, series_id, upload_dir):
         raise ValueError('找不到系列')
 
     id_to_img = {img['id']: img for img in st['images']}
-    safe_name = ''.join(c for c in series.get('name', series_id) if c.isalnum() or c in '-_')[:40] or series_id
+    series_name = series.get('name', '系列').strip() or '系列'
+    # safe name for the zip file on disk (keep unicode letters/digits, strip problematic chars)
+    safe_name = ''.join(c for c in series_name if c.isalnum() or c in '-_')[:40] or series_id
     zip_path = os.path.join(export_dir, f'{safe_name}.zip')
 
     written = 0
@@ -71,7 +73,10 @@ def export_series_zip(session_id, series_id, upload_dir):
                 continue
             full = os.path.join(upload_dir, session_id, rel)
             if os.path.isfile(full):
-                zf.write(full, os.path.basename(full))
+                ext = os.path.splitext(rel)[1].lower() or '.png'
+                # Name each file: 人體01.png, 人體02.png, …
+                arc_name = f'{series_name}{written + 1:02d}{ext}'
+                zf.write(full, arc_name)
                 written += 1
 
     return {'zip_path': zip_path, 'count': written, 'name': safe_name}
