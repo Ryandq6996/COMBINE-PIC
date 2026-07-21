@@ -332,6 +332,10 @@ main {
   margin-bottom: .75rem;
 }
 .crop-editor-title {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
   font-weight: 600;
   margin-bottom: .75rem;
   color: var(--text);
@@ -422,12 +426,14 @@ main {
 /* ── Sort ─────────────────────────────────────────────────────────────────── */
 .sort-series { margin-bottom: 1.25rem; }
 .sort-series-title {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
   font-weight: 600;
   font-size: .88rem;
   color: var(--muted);
   margin-bottom: .5rem;
-  text-transform: uppercase;
-  letter-spacing: .04em;
 }
 .sort-list {
   display: flex;
@@ -625,7 +631,7 @@ main {
   background: var(--accent-dim);
 }
 .series-check-item input { accent-color: var(--accent); cursor: pointer; }
-.series-check-item .sc-name { color: var(--text); }
+.series-check-item .sc-name { color: var(--text); max-width: 140px; }
 .series-check-item .sc-count { color: var(--muted); font-size: .75rem; }
 
 /* ── Stage 4 per-series result cards ──────────────────────────────────── */

@@ -29,6 +29,35 @@ function imgUrl(rel) {
   return `/api/image/${ST.sid}/${rel}`;
 }
 
+/* ── Shared: editable series name input ─────────────────────────────────── */
+function makeSeriesNameInput(s, extraClass = '') {
+  const inp = document.createElement('input');
+  inp.className = 'series-name-input' + (extraClass ? ' ' + extraClass : '');
+  inp.value = s.name;
+  inp.title = '點擊編輯系列名稱';
+  inp.addEventListener('change', async () => {
+    s.name = inp.value.trim() || s.name;
+    inp.value = s.name;
+    // Update all other name inputs for this series across stages
+    document.querySelectorAll(`[data-rename-sid="${s.id}"]`).forEach(el => {
+      if (el !== inp) el.value = s.name;
+    });
+    try { await api('/api/series/update', { session_id: ST.sid, series: ST.series }); }
+    catch (_) {}
+  });
+  inp.dataset.renameSid = s.id;
+  return inp;
+}
+
+function makeSeriesDownloadBtn(s) {
+  const a = document.createElement('a');
+  a.className = 'btn btn-secondary btn-sm src-dl';
+  a.href = `/api/export/series_zip?session_id=${ST.sid}&series_id=${s.id}`;
+  a.download = '';
+  a.textContent = '⬇ 下載此系列';
+  return a;
+}
+
 /* ── Stage navigation ────────────────────────────────────────────────────── */
 function unlockStage(n) {
   const sec = document.getElementById(`s${n}`);
@@ -370,8 +399,18 @@ function makeCropEditor(s, repImg) {
   const div = document.createElement('div');
   div.className = 'crop-editor';
   div.dataset.sid = s.id;
-  div.innerHTML = `
-    <div class="crop-editor-title">${escHtml(s.name)}（${s.image_ids.length} 張）</div>
+  const titleRow = document.createElement('div');
+  titleRow.className = 'crop-editor-title';
+  titleRow.appendChild(makeSeriesNameInput(s));
+  const countBadge = document.createElement('span');
+  countBadge.className = 'series-count';
+  countBadge.textContent = `${s.image_ids.length} 張`;
+  titleRow.appendChild(countBadge);
+  titleRow.appendChild(makeSeriesDownloadBtn(s));
+
+  div.appendChild(titleRow);
+  const cropHtml = document.createElement('div');
+  cropHtml.innerHTML = `
     <div class="crop-layout">
       <div class="crop-preview-wrap" id="cpw-${s.id}">
         <img id="cimg-${s.id}" src="${imgUrl(repImg.thumb)}" alt="" crossorigin>
@@ -389,6 +428,7 @@ function makeCropEditor(s, repImg) {
         <button class="btn btn-secondary btn-sm crop-apply-btn" data-sid="${s.id}">✓ 套用到此系列</button>
       </div>
     </div>`;
+  div.appendChild(cropHtml.firstElementChild);
 
   // Wire sliders
   ['top', 'bottom', 'left', 'right'].forEach(side => {
@@ -502,15 +542,21 @@ async function applyCrop() {
         return `<img src="${imgUrl(rel)}" alt="" loading="lazy">`;
       }).join('');
 
-      card.innerHTML = `
-        <div class="src-header">
-          <span class="src-name">${escHtml(s.name)}</span>
-          <span class="src-count">${s.image_ids.length} 張</span>
-          <a class="btn btn-secondary btn-sm src-dl"
-             href="/api/export/series_zip?session_id=${ST.sid}&series_id=${s.id}"
-             download>⬇ 下載此系列</a>
-        </div>
-        <div class="src-thumbs">${thumbsHtml}</div>`;
+      const srcHeader = document.createElement('div');
+      srcHeader.className = 'src-header';
+      srcHeader.appendChild(makeSeriesNameInput(s));
+      const cntSpan = document.createElement('span');
+      cntSpan.className = 'src-count';
+      cntSpan.textContent = `${s.image_ids.length} 張`;
+      srcHeader.appendChild(cntSpan);
+      srcHeader.appendChild(makeSeriesDownloadBtn(s));
+
+      const thumbsDiv = document.createElement('div');
+      thumbsDiv.className = 'src-thumbs';
+      thumbsDiv.innerHTML = thumbsHtml;
+
+      card.appendChild(srcHeader);
+      card.appendChild(thumbsDiv);
       grid.appendChild(card);
     });
 
@@ -545,7 +591,11 @@ function renderSortArea() {
     if (!s.image_ids.length) return;
     const wrap = document.createElement('div');
     wrap.className = 'sort-series';
-    wrap.innerHTML = `<div class="sort-series-title">${escHtml(s.name)}</div>`;
+    const sortTitle = document.createElement('div');
+    sortTitle.className = 'sort-series-title';
+    sortTitle.appendChild(makeSeriesNameInput(s));
+    sortTitle.appendChild(makeSeriesDownloadBtn(s));
+    wrap.appendChild(sortTitle);
     const list = document.createElement('div');
     list.className = 'sort-list';
     list.dataset.sid = s.id;
@@ -625,9 +675,13 @@ function renderSeriesSelector() {
   ST.series.forEach(s => {
     const lbl = document.createElement('label');
     lbl.className = 'series-check-item';
-    lbl.innerHTML = `<input type="checkbox" name="series_sel" value="${s.id}" checked>
-      <span class="sc-name">${escHtml(s.name)}</span>
-      <span class="sc-count">${s.image_ids.length} 張</span>`;
+    lbl.innerHTML = `<input type="checkbox" name="series_sel" value="${s.id}" checked>`;
+    lbl.appendChild(makeSeriesNameInput(s, 'sc-name'));
+    const scCount = document.createElement('span');
+    scCount.className = 'sc-count';
+    scCount.textContent = `${s.image_ids.length} 張`;
+    lbl.appendChild(scCount);
+    lbl.appendChild(makeSeriesDownloadBtn(s));
     lbl.querySelector('input').addEventListener('change', updateLayoutCalc);
     list.appendChild(lbl);
   });
