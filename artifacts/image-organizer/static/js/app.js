@@ -167,8 +167,10 @@ function renderSeries() {
 
   ST.series.forEach(s => container.appendChild(makeSeriesCard(s)));
 
-  document.getElementById('btn-to-crop').disabled = false;
-  setBadge(2, `${ST.series.length} 個系列`, '');
+  const hasImages = ST.series.some(s => s.image_ids.length > 0);
+  document.getElementById('btn-to-crop').disabled = !hasImages;
+  const nonEmpty = ST.series.filter(s => s.image_ids.length > 0).length;
+  setBadge(2, nonEmpty ? `${nonEmpty} 個系列` : '系列為空', nonEmpty ? '' : 'warn');
 }
 
 function makeSeriesCard(s) {
@@ -386,7 +388,8 @@ function renderCropEditors() {
     wrap.appendChild(makeCropEditor(s, repImg));
   });
 
-  document.getElementById('btn-apply-crop').disabled = false;
+  const hasCropTargets = ST.series.some(s => s.image_ids.length > 0);
+  document.getElementById('btn-apply-crop').disabled = !hasCropTargets;
 }
 
 function makeCropEditor(s, repImg) {
