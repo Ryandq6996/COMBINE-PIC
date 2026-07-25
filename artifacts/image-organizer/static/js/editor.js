@@ -259,29 +259,27 @@ function render() {
       ctx.stroke();
     }
 
-    // Text
-    if (f.text) {
-      ctx.clip(); // don't let text overflow frame
+    // Text — use a nested save/restore so clip doesn't affect handles
+    if (f.text && f.text.trim()) {
+      ctx.save();
+      ctx.beginPath();
       if (f.type === 'circle') {
-        ctx.beginPath();
         ctx.ellipse(sx + sw / 2, sy + sh / 2, sw / 2, sh / 2, 0, 0, Math.PI * 2);
-        ctx.clip();
       } else {
-        ctx.beginPath();
         ctx.rect(sx, sy, sw, sh);
-        ctx.clip();
       }
+      ctx.clip();
       const fs = f.fontSize * ED.scale;
       ctx.font = `bold ${fs}px -apple-system, "PingFang TC", sans-serif`;
       ctx.fillStyle = f.textColor;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      // Word wrap
       const lines = wrapText(ctx, f.text, sw - 8 * ED.scale);
       const lineH = fs * 1.3;
       const totalH = lines.length * lineH;
       const startY = sy + sh / 2 - totalH / 2 + lineH / 2;
       lines.forEach((line, i) => ctx.fillText(line, sx + sw / 2, startY + i * lineH));
+      ctx.restore();
     }
     ctx.restore();
 
