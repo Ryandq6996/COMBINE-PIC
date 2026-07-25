@@ -30,23 +30,29 @@
   });
 })();
 
+/* ── 16-colour palette ─────────────────────────────────────────────────── */
+const PALETTE = [
+  '#000000','#ffffff','#6b7280','#e5e7eb',
+  '#ef4444','#f97316','#eab308','#22c55e',
+  '#06b6d4','#3b82f6','#8b5cf6','#ec4899',
+  '#7f1d1d','#166534','#1e3a8a','#78350f',
+];
+
 /* ── Editor state ──────────────────────────────────────────────────────── */
 const ED = {
-  image: null,      // HTMLImageElement
+  image: null,
   imgW: 0, imgH: 0,
   canvasW: 0, canvasH: 0,
-  scale: 1,         // canvas display px / image px
+  scale: 1,
   frames: [],
   nextId: 1,
-  selected: null,   // frame id or null
-  // interaction
+  selected: null,
   dragging: false,
   resizing: false,
-  resizeHandle: null,  // 'tl','tc','tr','ml','mr','bl','bc','br'
-  dragStart: null,     // { mx, my, fx, fy, fw, fh }
-  // color wheel state
-  textHue: 0, textSat: 100, textLight: 50,
-  borderHue: 210, borderSat: 80, borderLight: 70,
+  resizeHandle: null,
+  dragStart: null,
+  textColor: '#ffffff',
+  borderColor: '#3b82f6',
 };
 
 const HANDLE_R = 7;  // resize handle radius px
@@ -88,14 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
     edEl('ed-border-width-val').textContent = v;
     updateSelected('borderWidth', v); render();
   });
-  edEl('ed-lightness').addEventListener('input', () => {
-    ED.textLight = +edEl('ed-lightness').value;
-    applyTextColor(); render();
-  });
-  edEl('ed-border-lightness').addEventListener('input', () => {
-    ED.borderLight = +edEl('ed-border-lightness').value;
-    applyBorderColor(); render();
-  });
+  // (lightness sliders removed – palette replaces them)
 
   // Canvas interaction
   canvas.addEventListener('mousedown', onMouseDown);
@@ -108,13 +107,12 @@ document.addEventListener('DOMContentLoaded', () => {
   canvas.addEventListener('touchmove', e => { e.preventDefault(); onMouseMove(touchToMouse(e)); }, { passive: false });
   canvas.addEventListener('touchend', e => { e.preventDefault(); onMouseUp(); }, { passive: false });
 
-  // Build color wheels
-  buildColorWheel('ed-color-wheel', (h, s) => { ED.textHue = h; ED.textSat = s; applyTextColor(); render(); });
-  buildColorWheel('ed-border-wheel', (h, s) => { ED.borderHue = h; ED.borderSat = s; applyBorderColor(); render(); });
+  // Build colour palettes
+  buildPalette('ed-text-palette', color => { ED.textColor = color; setPreview('ed-color-preview','ed-color-hex',color); updateSelected('textColor',color); render(); });
+  buildPalette('ed-border-palette', color => { ED.borderColor = color; setPreview('ed-border-preview','ed-border-hex',color); updateSelected('borderColor',color); render(); });
 
-  // Set initial previews
-  updateColorPreview('ed-color-preview', 'ed-color-hex', ED.textHue, ED.textSat, ED.textLight);
-  updateColorPreview('ed-border-preview', 'ed-border-hex', ED.borderHue, ED.borderSat, ED.borderLight);
+  setPreview('ed-color-preview','ed-color-hex', ED.textColor);
+  setPreview('ed-border-preview','ed-border-hex', ED.borderColor);
 });
 
 /* ── Image loading ─────────────────────────────────────────────────────── */
@@ -211,30 +209,14 @@ function selectFrame(id) {
     edEl('ed-font-size-val').textContent = f.fontSize;
     edEl('ed-border-width').value = f.borderWidth;
     edEl('ed-border-width-val').textContent = f.borderWidth;
-    // Sync colors from frame
-    const tc = parseHsl(f.textColor);
-    if (tc) { ED.textHue = tc.h; ED.textSat = tc.s; ED.textLight = tc.l; edEl('ed-lightness').value = tc.l; }
-    const bc = parseHsl(f.borderColor);
-    if (bc) { ED.borderHue = bc.h; ED.borderSat = bc.s; ED.borderLight = bc.l; edEl('ed-border-lightness').value = bc.l; }
-    updateColorPreview('ed-color-preview', 'ed-color-hex', ED.textHue, ED.textSat, ED.textLight);
-    updateColorPreview('ed-border-preview', 'ed-border-hex', ED.borderHue, ED.borderSat, ED.borderLight);
+    setPreview('ed-color-preview', 'ed-color-hex', f.textColor);
+    setPreview('ed-border-preview', 'ed-border-hex', f.borderColor);
   } else {
     body.style.display = 'none';
     empty.style.display = '';
   }
 }
 
-function applyTextColor() {
-  const color = hsl(ED.textHue, ED.textSat, ED.textLight);
-  updateColorPreview('ed-color-preview', 'ed-color-hex', ED.textHue, ED.textSat, ED.textLight);
-  updateSelected('textColor', color);
-}
-
-function applyBorderColor() {
-  const color = hsl(ED.borderHue, ED.borderSat, ED.borderLight);
-  updateColorPreview('ed-border-preview', 'ed-border-hex', ED.borderHue, ED.borderSat, ED.borderLight);
-  updateSelected('borderColor', color);
-}
 
 /* ── Rendering ─────────────────────────────────────────────────────────── */
 function render() {
@@ -482,82 +464,25 @@ function downloadImage() {
   a.click();
 }
 
-/* ── Color wheel ───────────────────────────────────────────────────────── */
-function buildColorWheel(canvasId, onPick) {
-  const wc = document.getElementById(canvasId);
-  const wctx = wc.getContext('2d');
-  const W = wc.width, H = wc.height;
-  const cx = W / 2, cy = H / 2, r = Math.min(cx, cy) - 4;
-
-  // Draw HSL wheel: hue = angle, saturation = radius
-  const imgData = wctx.createImageData(W, H);
-  for (let py = 0; py < H; py++) {
-    for (let px = 0; px < W; px++) {
-      const dx = px - cx, dy = py - cy;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist <= r) {
-        const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-        const sat = (dist / r) * 100;
-        const [rr, gg, bb] = hslToRgb(angle, sat, 50);
-        const idx = (py * W + px) * 4;
-        imgData.data[idx] = rr;
-        imgData.data[idx + 1] = gg;
-        imgData.data[idx + 2] = bb;
-        imgData.data[idx + 3] = 255;
-      }
-    }
-  }
-  wctx.putImageData(imgData, 0, 0);
-
-  // Draw border
-  wctx.beginPath();
-  wctx.arc(cx, cy, r, 0, Math.PI * 2);
-  wctx.strokeStyle = 'rgba(255,255,255,.15)';
-  wctx.lineWidth = 1.5;
-  wctx.stroke();
-
-  let picking = false;
-  function pick(e) {
-    const rect = wc.getBoundingClientRect();
-    const ex = (e.clientX ?? e.touches[0].clientX) - rect.left;
-    const ey = (e.clientY ?? e.touches[0].clientY) - rect.top;
-    const dx = ex - cx, dy = ey - cy;
-    const dist = Math.min(Math.sqrt(dx * dx + dy * dy), r);
-    const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-    const sat = (dist / r) * 100;
-    onPick(Math.round(angle), Math.round(sat));
-  }
-  wc.addEventListener('mousedown', e => { picking = true; pick(e); });
-  wc.addEventListener('mousemove', e => { if (picking) pick(e); });
-  wc.addEventListener('mouseup', () => { picking = false; });
-  wc.addEventListener('touchstart', e => { e.preventDefault(); pick(e); }, { passive: false });
-  wc.addEventListener('touchmove', e => { e.preventDefault(); pick(e); }, { passive: false });
+/* ── 16-colour palette grid ─────────────────────────────────────────────── */
+function buildPalette(containerId, onPick) {
+  const wrap = document.getElementById(containerId);
+  PALETTE.forEach(color => {
+    const cell = document.createElement('button');
+    cell.className = 'ed-palette-cell';
+    cell.style.background = color;
+    cell.title = color;
+    if (color === '#000000') cell.style.border = '2px solid #555';
+    cell.addEventListener('click', () => {
+      wrap.querySelectorAll('.ed-palette-cell').forEach(c => c.classList.remove('selected'));
+      cell.classList.add('selected');
+      onPick(color);
+    });
+    wrap.appendChild(cell);
+  });
 }
 
-function updateColorPreview(previewId, hexId, h, s, l) {
-  const color = hsl(h, s, l);
+function setPreview(previewId, hexId, color) {
   document.getElementById(previewId).style.background = color;
-  document.getElementById(hexId).textContent = hslToHex(h, s, l);
-}
-
-/* ── Color helpers ─────────────────────────────────────────────────────── */
-function hsl(h, s, l) { return `hsl(${Math.round(h)},${Math.round(s)}%,${Math.round(l)}%)`; }
-
-function hslToRgb(h, s, l) {
-  s /= 100; l /= 100;
-  const k = n => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
-}
-
-function hslToHex(h, s, l) {
-  const [r, g, b] = hslToRgb(h, s, l);
-  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
-}
-
-function parseHsl(str) {
-  const m = str.match(/hsl\((\d+),(\d+)%,(\d+)%\)/);
-  if (!m) return null;
-  return { h: +m[1], s: +m[2], l: +m[3] };
+  document.getElementById(hexId).textContent = color;
 }

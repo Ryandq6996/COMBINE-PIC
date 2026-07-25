@@ -86,28 +86,14 @@
                 <input type="range" id="ed-font-size" min="10" max="200" value="36" class="ed-slider">
               </div>
               <div class="ed-prop-row">
-                <label class="ed-prop-label">文字顏色</label>
-                <div class="ed-color-row">
-                  <canvas id="ed-color-wheel" width="140" height="140"></canvas>
-                  <div class="ed-color-right">
-                    <label class="ed-color-sub">亮度</label>
-                    <input type="range" id="ed-lightness" min="5" max="95" value="50" class="ed-slider ed-lightness-slider">
-                    <div class="ed-color-preview" id="ed-color-preview"></div>
-                    <span class="ed-color-hex" id="ed-color-hex">#ffffff</span>
-                  </div>
-                </div>
+                <label class="ed-prop-label">文字顏色 <span class="ed-color-hex" id="ed-color-hex">#ffffff</span></label>
+                <div class="ed-palette" id="ed-text-palette"></div>
+                <div class="ed-color-preview" id="ed-color-preview"></div>
               </div>
               <div class="ed-prop-row">
-                <label class="ed-prop-label">框線顏色</label>
-                <div class="ed-color-row">
-                  <canvas id="ed-border-wheel" width="140" height="140"></canvas>
-                  <div class="ed-color-right">
-                    <label class="ed-color-sub">亮度</label>
-                    <input type="range" id="ed-border-lightness" min="5" max="95" value="70" class="ed-slider ed-lightness-slider">
-                    <div class="ed-color-preview" id="ed-border-preview"></div>
-                    <span class="ed-color-hex" id="ed-border-hex">#5b8dee</span>
-                  </div>
-                </div>
+                <label class="ed-prop-label">框線顏色 <span class="ed-color-hex" id="ed-border-hex">#5b8dee</span></label>
+                <div class="ed-palette" id="ed-border-palette"></div>
+                <div class="ed-color-preview" id="ed-border-preview"></div>
               </div>
               <div class="ed-prop-row">
                 <label class="ed-prop-label">框線寬度 <span id="ed-border-width-val">3</span>px</label>
