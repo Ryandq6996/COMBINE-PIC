@@ -13,6 +13,11 @@
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="7" height="7" rx="1.5" fill="#5b8dee"/><rect x="11" y="2" width="7" height="7" rx="1.5" fill="#5b8dee" opacity=".6"/><rect x="2" y="11" width="7" height="7" rx="1.5" fill="#5b8dee" opacity=".6"/><rect x="11" y="11" width="7" height="7" rx="1.5" fill="#5b8dee" opacity=".3"/></svg>
     AI 圖片整理平台
   </div>
+  <!-- Tab switcher -->
+  <div class="main-tabs" id="main-tabs">
+    <button class="main-tab active" data-tab="merge">併圖縮排</button>
+    <button class="main-tab" data-tab="annotate">增文上圖</button>
+  </div>
   <nav class="step-nav" id="step-nav">
     <div class="step-item active" data-stage="1"><span class="sn">①</span><span class="sl">上傳</span></div>
     <span class="step-arr">›</span>
@@ -32,6 +37,91 @@
 </header>
 
 <main id="main">
+
+  <!-- ══ 增文上圖 tab ══════════════════════════════════════════════════════ -->
+  <div id="tab-annotate" class="tab-page" style="display:none">
+    <section class="stage active">
+      <div class="stage-header">
+        <div class="sh-left"><span class="stage-num">✎</span><h2>增文上圖</h2></div>
+        <span class="badge" id="ed-badge">未上傳</span>
+      </div>
+
+      <!-- Upload -->
+      <div class="ed-dropzone" id="ed-dropzone">
+        <svg width="40" height="40" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="rgba(91,141,238,.08)"/><path d="M24 14v14M17 21l7-7 7 7" stroke="#5b8dee" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 34h24" stroke="#5b8dee" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <p class="dz-title">點擊或拖曳圖片至此</p>
+        <p class="dz-hint">支援 PNG、JPG、JPEG</p>
+        <input type="file" id="ed-file-input" accept=".png,.jpg,.jpeg" style="display:none">
+      </div>
+
+      <!-- Editor workspace -->
+      <div id="ed-workspace" style="display:none">
+        <!-- Toolbar -->
+        <div class="ed-toolbar">
+          <button class="btn btn-secondary btn-sm" id="ed-add-rect">＋ 方框</button>
+          <button class="btn btn-secondary btn-sm" id="ed-add-circle">＋ 圓框</button>
+          <button class="btn btn-danger btn-sm" id="ed-delete-frame" disabled>刪除框</button>
+          <span class="ed-toolbar-sep"></span>
+          <button class="btn btn-secondary btn-sm" id="ed-change-img">更換圖片</button>
+          <button class="btn btn-success btn-sm" id="ed-download">↓ 下載圖片</button>
+        </div>
+
+        <div class="ed-main">
+          <!-- Canvas -->
+          <div class="ed-canvas-wrap" id="ed-canvas-wrap">
+            <canvas id="ed-canvas"></canvas>
+            <p class="ed-canvas-hint">點擊框框選取 ‧ 拖曳移動 ‧ 拖曳角落縮放</p>
+          </div>
+
+          <!-- Properties panel -->
+          <div class="ed-props" id="ed-props">
+            <p class="ed-props-empty" id="ed-props-empty">選取框框後在此編輯文字與樣式</p>
+            <div id="ed-props-body" style="display:none">
+              <div class="ed-prop-row">
+                <label class="ed-prop-label">框框文字</label>
+                <textarea id="ed-text-input" class="ed-textarea" rows="3" placeholder="輸入要顯示的文字…"></textarea>
+              </div>
+              <div class="ed-prop-row">
+                <label class="ed-prop-label">字型大小 <span id="ed-font-size-val">36</span>px</label>
+                <input type="range" id="ed-font-size" min="10" max="200" value="36" class="ed-slider">
+              </div>
+              <div class="ed-prop-row">
+                <label class="ed-prop-label">文字顏色</label>
+                <div class="ed-color-row">
+                  <canvas id="ed-color-wheel" width="140" height="140"></canvas>
+                  <div class="ed-color-right">
+                    <label class="ed-color-sub">亮度</label>
+                    <input type="range" id="ed-lightness" min="5" max="95" value="50" class="ed-slider ed-lightness-slider">
+                    <div class="ed-color-preview" id="ed-color-preview"></div>
+                    <span class="ed-color-hex" id="ed-color-hex">#ffffff</span>
+                  </div>
+                </div>
+              </div>
+              <div class="ed-prop-row">
+                <label class="ed-prop-label">框線顏色</label>
+                <div class="ed-color-row">
+                  <canvas id="ed-border-wheel" width="140" height="140"></canvas>
+                  <div class="ed-color-right">
+                    <label class="ed-color-sub">亮度</label>
+                    <input type="range" id="ed-border-lightness" min="5" max="95" value="70" class="ed-slider ed-lightness-slider">
+                    <div class="ed-color-preview" id="ed-border-preview"></div>
+                    <span class="ed-color-hex" id="ed-border-hex">#5b8dee</span>
+                  </div>
+                </div>
+              </div>
+              <div class="ed-prop-row">
+                <label class="ed-prop-label">框線寬度 <span id="ed-border-width-val">3</span>px</label>
+                <input type="range" id="ed-border-width" min="1" max="20" value="3" class="ed-slider">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ══ 併圖縮排 tab ══════════════════════════════════════════════════════ -->
+  <div id="tab-merge" class="tab-page">
 
   <!-- ① 上傳 -->
   <section class="stage active" id="s1">
@@ -153,6 +243,8 @@
     </div>
   </section>
 
+  </div><!-- /tab-merge -->
+
 </main>
 
 <!-- Move-to dropdown -->
@@ -161,5 +253,6 @@
 </div>
 
 <script src="/static/js/app.js"></script>
+<script src="/static/js/editor.js"></script>
 </body>
 </html>
