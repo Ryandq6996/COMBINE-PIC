@@ -170,8 +170,8 @@ function addFrame(type) {
     w, h,
     text: '',
     fontSize: 36,
-    textColor: hsl(ED.textHue, ED.textSat, ED.textLight),
-    borderColor: hsl(ED.borderHue, ED.borderSat, ED.borderLight),
+    textColor: ED.textColor,
+    borderColor: ED.borderColor,
     borderWidth: 3,
   };
   ED.frames.push(f);
