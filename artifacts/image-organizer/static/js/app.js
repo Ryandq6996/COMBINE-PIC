@@ -731,6 +731,7 @@ async function generateLayout() {
     });
     ST.layoutPages = res.pages;
     ST.imagesPerPage = ipp;
+    ST.layoutSeriesIds = selSids;
     renderLayoutPreview(res.pages, 'layout-preview-grid');
     setBadge(6, `${res.total_pages} 頁`, 'done');
     unlockStage(7);
@@ -772,7 +773,8 @@ function renderLayoutPreview(pages, containerId) {
 function initExport() {
   document.getElementById('btn-dl-png').addEventListener('click', () => {
     setBadge(7, '下載中', 'running');
-    window.location.href = `/api/export/png?session_id=${ST.sid}`;
+    const name = getLayoutName();
+    window.location.href = `/api/export/png?session_id=${ST.sid}&name=${encodeURIComponent(name)}`;
     setTimeout(() => setBadge(7, '完成', 'done'), 2000);
   });
   document.getElementById('btn-dl-pdf').addEventListener('click', () => {
@@ -780,6 +782,15 @@ function initExport() {
     window.location.href = `/api/export/pdf?session_id=${ST.sid}`;
     setTimeout(() => setBadge(7, '完成', 'done'), 3000);
   });
+}
+
+function getLayoutName() {
+  const ids = ST.layoutSeriesIds || ST.series.map(s => s.id);
+  const names = ST.series
+    .filter(s => ids.includes(s.id))
+    .map(s => (s.name || '').trim())
+    .filter(Boolean);
+  return names.join('、') || '併圖縮排';
 }
 
 /* ── Utils ────────────────────────────────────────────────────────────────── */
