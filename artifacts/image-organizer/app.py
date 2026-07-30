@@ -3,7 +3,7 @@ import uuid
 from flask import Flask, request, jsonify, send_file, render_template
 
 from services import state as state_svc
-from services import upload_service, series_service, crop_service, sort_service, layout_service, export_service
+from services import upload_service, series_service, crop_service, sort_service, layout_service, export_service, quickmerge_service
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024
@@ -102,6 +102,22 @@ def generate_layout():
         UPLOAD_DIR,
         image_ids=data.get('image_ids'))
     return jsonify(result)
+
+
+@app.route('/api/quickmerge', methods=['POST'])
+def quickmerge():
+    data = request.get_json()
+    try:
+        result = quickmerge_service.quickmerge(
+            data['session_id'], data['series'], UPLOAD_DIR)
+        return send_file(
+            result['zip_path'],
+            as_attachment=True,
+            download_name=f"{result['zip_name']}.zip",
+            mimetype='application/zip'
+        )
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
 
 
 @app.route('/api/export/png')

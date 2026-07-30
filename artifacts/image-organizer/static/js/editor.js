@@ -4,28 +4,26 @@
 
 /* ── Tab switching ─────────────────────────────────────────────────────── */
 (function initTabs() {
-  const tabs = document.querySelectorAll('.main-tab');
-  const stepNav = document.getElementById('step-nav');
-  const btnReset = document.getElementById('btn-reset');
-  const mergeTab = document.getElementById('tab-merge');
-  const annotateTab = document.getElementById('tab-annotate');
+  const tabs       = document.querySelectorAll('.main-tab');
+  const stepNav    = document.getElementById('step-nav');
+  const btnReset   = document.getElementById('btn-reset');
+  const mergeTab   = document.getElementById('tab-merge');
+  const annotateTab= document.getElementById('tab-annotate');
+  const quickTab   = document.getElementById('tab-quick');
 
   tabs.forEach(btn => {
     btn.addEventListener('click', () => {
       tabs.forEach(t => t.classList.remove('active'));
       btn.classList.add('active');
       const tab = btn.dataset.tab;
-      if (tab === 'merge') {
-        mergeTab.style.display = '';
-        annotateTab.style.display = 'none';
-        stepNav.style.display = '';
-        btnReset.style.display = '';
-      } else {
-        mergeTab.style.display = 'none';
-        annotateTab.style.display = '';
-        stepNav.style.display = 'none';
-        btnReset.style.display = 'none';
-      }
+
+      mergeTab.style.display    = tab === 'merge'    ? '' : 'none';
+      annotateTab.style.display = tab === 'annotate' ? '' : 'none';
+      quickTab.style.display    = tab === 'quick'    ? '' : 'none';
+      stepNav.style.display     = tab === 'merge'    ? '' : 'none';
+      btnReset.style.display    = tab === 'merge'    ? '' : 'none';
+
+      if (tab === 'quick') initQuickMerge();
     });
   });
 })();
