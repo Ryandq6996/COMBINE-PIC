@@ -29,13 +29,19 @@ function qkImgUrl(rel) { return `/api/image/${QK.sid}/${rel}`; }
 
 /* ── Auto images-per-page heuristic ───────────────────────────────────── */
 function autoIpp(count) {
-  if (count <= 1) return 1;
-  if (count <= 2) return 2;
-  if (count <= 3) return 3;
-  if (count <= 4) return 4;
-  if (count <= 6) return 6;
-  if (count <= 9) return 9;
+  if (count <= 12) return Math.max(1, count);
   return 12;
+}
+
+/* ── Layout label, e.g. ippLabel(7) → "7張(3+4)" ──────────────────────── */
+const _LAYOUT_ROWS = {
+  1:[1], 2:[2], 3:[3], 4:[2,2], 5:[2,3], 6:[3,3],
+  7:[3,4], 8:[4,4], 9:[3,3,3], 10:[3,3,4], 11:[3,4,4], 12:[4,4,4],
+};
+function ippLabel(ipp) {
+  const rows = _LAYOUT_ROWS[ipp];
+  if (!rows) return `${ipp}張`;
+  return rows.length === 1 ? `${ipp}張` : `${ipp}張(${rows.join('+')})`;
 }
 
 /* ── Status text ───────────────────────────────────────────────────────── */
@@ -162,13 +168,13 @@ function renderQKSeries() {
     meta.className = 'qk-series-meta' + (s.image_ids.length === 0 ? ' qk-series-empty' : '');
     meta.textContent = s.image_ids.length === 0
       ? '無圖片'
-      : `${s.image_ids.length} 張 · 自動 ${ipp} 張/頁 · ${pages} 頁`;
+      : `${ippLabel(ipp)} · ${pages} 頁`;
 
     hdr.appendChild(nameInp);
     hdr.appendChild(meta);
 
-    // Delete button — only shown for empty series
     if (s.image_ids.length === 0) {
+      // Delete button — only for empty series
       const del = document.createElement('button');
       del.className = 'qk-del-btn';
       del.title = '刪除此系列';
@@ -179,6 +185,14 @@ function renderQKSeries() {
         renderQKSeries();
       });
       hdr.appendChild(del);
+    } else {
+      // Download single series button
+      const dlBtn = document.createElement('button');
+      dlBtn.className = 'qk-dl-series-btn';
+      dlBtn.title = '下載此系列';
+      dlBtn.textContent = '⬇ 下載';
+      dlBtn.addEventListener('click', () => qkDownloadSeries(s, dlBtn));
+      hdr.appendChild(dlBtn);
     }
 
     card.appendChild(hdr);
@@ -347,6 +361,35 @@ function bindQKDrag(wrap, imgId, seriesId, thumbRow) {
   });
 }
 
+/* ── Download a single series directly from the card ───────────────────── */
+async function qkDownloadSeries(s, btn) {
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '排版中…';
+  try {
+    const ipp = autoIpp(s.image_ids.length);
+    const r = await fetch('/api/quickmerge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: QK.sid, series: [{ series_id: s.id, ipp }] }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    const safe = (s.name || '系列').trim();
+    const blob = await r.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = `併-${safe}.zip`;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    btn.textContent = '✓';
+    setTimeout(() => { btn.disabled = false; btn.textContent = orig; }, 2000);
+  } catch (e) {
+    alert('下載失敗：' + e.message);
+    btn.disabled = false; btn.textContent = orig;
+  }
+}
+
 /* ── Show series selection panel ───────────────────────────────────────── */
 function qkShowExportPanel() {
   const panel  = document.getElementById('qk-export-panel');
@@ -372,7 +415,7 @@ function qkShowExportPanel() {
 
     const meta = document.createElement('span');
     meta.className = 'qk-check-meta';
-    meta.textContent = `${s.image_ids.length} 張 · ${ipp} 張/頁 · ${pages} 頁`;
+    meta.textContent = `${ippLabel(ipp)} · ${pages} 頁`;
 
     label.appendChild(cb);
     label.appendChild(text);

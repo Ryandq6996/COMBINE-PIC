@@ -903,6 +903,27 @@ main {
   background: rgba(239,68,68,.1);
   border-color: rgba(239,68,68,.6);
 }
+.qk-dl-series-btn {
+  margin-left: auto;
+  padding: .2rem .65rem;
+  font-size: .75rem;
+  border-radius: 6px;
+  border: 1px solid rgba(99,102,241,.35);
+  background: transparent;
+  color: #6366f1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .12s, border-color .12s;
+  flex-shrink: 0;
+}
+.qk-dl-series-btn:hover {
+  background: rgba(99,102,241,.1);
+  border-color: rgba(99,102,241,.6);
+}
+.qk-dl-series-btn:disabled {
+  opacity: .55;
+  cursor: default;
+}
 
 /* Thumbnail strip */
 .qk-thumbs {
