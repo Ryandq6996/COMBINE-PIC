@@ -897,6 +897,15 @@ main {
   overflow: hidden;
   background: #e9ecef;
   flex-shrink: 0;
+  cursor: grab;
+  transition: opacity .15s, box-shadow .15s;
+}
+.qk-thumb-wrap:active { cursor: grabbing; }
+.qk-thumb-wrap.dragging { opacity: .35; }
+.qk-thumb-wrap.drag-over { box-shadow: 0 0 0 2.5px var(--accent); }
+.qk-series-card.qk-drop-target {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
 }
 .qk-thumb {
   width: 100%;

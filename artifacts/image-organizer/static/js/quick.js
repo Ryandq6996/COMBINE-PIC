@@ -8,6 +8,9 @@ const QK = {
   images: [],
 };
 
+// Drag state
+const qkDrag = { imgId: null, fromSid: null };
+
 /* ── API helper (mirrors app.js api()) ─────────────────────────────────── */
 async function qkApi(url, body, isForm) {
   const opts = { method: 'POST' };
@@ -169,6 +172,7 @@ function renderQKSeries() {
 
       const wrap2 = document.createElement('div');
       wrap2.className = 'qk-thumb-wrap';
+      wrap2.dataset.imgId = id;
 
       const el = document.createElement('img');
       el.src = qkImgUrl(img.thumb);
@@ -177,7 +181,7 @@ function renderQKSeries() {
 
       wrap2.appendChild(el);
 
-      // Move button (only when multiple series)
+      // Move button fallback (touch / non-drag)
       if (QK.series.length > 1) {
         const mv = document.createElement('button');
         mv.className = 'qk-move-btn';
@@ -187,10 +191,34 @@ function renderQKSeries() {
         wrap2.appendChild(mv);
       }
 
+      bindQKDrag(wrap2, id, s.id, thumbRow);
       thumbRow.appendChild(wrap2);
     });
 
     card.appendChild(thumbRow);
+
+    // Card-level drop target (catch drops on empty space / between thumbs)
+    card.addEventListener('dragover', e => {
+      if (qkDrag.fromSid === s.id) return; // same series handled by thumb
+      e.preventDefault();
+      card.classList.add('qk-drop-target');
+    });
+    card.addEventListener('dragleave', e => {
+      if (!card.contains(e.relatedTarget)) card.classList.remove('qk-drop-target');
+    });
+    card.addEventListener('drop', e => {
+      e.preventDefault();
+      card.classList.remove('qk-drop-target');
+      if (!qkDrag.imgId || qkDrag.fromSid === s.id) return;
+      const fromS = QK.series.find(x => x.id === qkDrag.fromSid);
+      if (fromS) fromS.image_ids = fromS.image_ids.filter(i => i !== qkDrag.imgId);
+      s.image_ids.push(qkDrag.imgId);
+      const movedImg = QK.images.find(i => i.id === qkDrag.imgId);
+      if (movedImg) movedImg.series_id = s.id;
+      qkApi('/api/series/update', { session_id: QK.sid, series: QK.series }).catch(() => {});
+      renderQKSeries();
+    });
+
     wrap.appendChild(card);
   });
 }
@@ -227,6 +255,75 @@ function showQKMoveMenu(btn, imgId, fromSid) {
   setTimeout(() => {
     document.addEventListener('click', () => menu.remove(), { once: true });
   }, 0);
+}
+
+/* ── Drag-and-drop binding for a thumbnail ─────────────────────────────── */
+function bindQKDrag(wrap, imgId, seriesId, thumbRow) {
+  wrap.draggable = true;
+
+  wrap.addEventListener('dragstart', e => {
+    qkDrag.imgId   = imgId;
+    qkDrag.fromSid = seriesId;
+    wrap.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', imgId);
+  });
+
+  wrap.addEventListener('dragend', () => {
+    wrap.classList.remove('dragging');
+    document.querySelectorAll('.qk-thumb-wrap.drag-over').forEach(el => el.classList.remove('drag-over'));
+    document.querySelectorAll('.qk-series-card.qk-drop-target').forEach(el => el.classList.remove('qk-drop-target'));
+    qkDrag.imgId   = null;
+    qkDrag.fromSid = null;
+  });
+
+  wrap.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.stopPropagation(); // don't bubble to card-level handler
+    if (qkDrag.imgId === imgId) return;
+    document.querySelectorAll('.qk-thumb-wrap.drag-over').forEach(el => el.classList.remove('drag-over'));
+    wrap.classList.add('drag-over');
+
+    // Within same series: reorder in DOM live
+    if (qkDrag.fromSid === seriesId) {
+      const draggingWrap = thumbRow.querySelector('.dragging');
+      if (draggingWrap && draggingWrap !== wrap) {
+        const rect = wrap.getBoundingClientRect();
+        if (e.clientX < rect.left + rect.width / 2) thumbRow.insertBefore(draggingWrap, wrap);
+        else thumbRow.insertBefore(draggingWrap, wrap.nextSibling);
+      }
+    }
+  });
+
+  wrap.addEventListener('dragleave', () => wrap.classList.remove('drag-over'));
+
+  wrap.addEventListener('drop', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    wrap.classList.remove('drag-over');
+    if (!qkDrag.imgId || qkDrag.imgId === imgId) return;
+
+    const fromS = QK.series.find(x => x.id === qkDrag.fromSid);
+    const toS   = QK.series.find(x => x.id === seriesId);
+    if (!fromS || !toS) return;
+
+    if (qkDrag.fromSid === seriesId) {
+      // Reorder within same series — read final DOM order
+      toS.image_ids = [...thumbRow.querySelectorAll('.qk-thumb-wrap')].map(el => el.dataset.imgId);
+    } else {
+      // Move between series — insert before/after drop target
+      fromS.image_ids = fromS.image_ids.filter(i => i !== qkDrag.imgId);
+      const rect = wrap.getBoundingClientRect();
+      const insertIdx = toS.image_ids.indexOf(imgId);
+      if (e.clientX < rect.left + rect.width / 2) toS.image_ids.splice(insertIdx, 0, qkDrag.imgId);
+      else toS.image_ids.splice(insertIdx + 1, 0, qkDrag.imgId);
+      const movedImg = QK.images.find(i => i.id === qkDrag.imgId);
+      if (movedImg) movedImg.series_id = seriesId;
+    }
+
+    qkApi('/api/series/update', { session_id: QK.sid, series: QK.series }).catch(() => {});
+    renderQKSeries();
+  });
 }
 
 /* ── Export all series ─────────────────────────────────────────────────── */
