@@ -800,7 +800,6 @@ function escHtml(s) {
 
 /* ── Reset session ───────────────────────────────────────────────────────── */
 async function resetSession() {
-  if (!confirm('確定要清空所有圖片並重新開始嗎？\n目前所有上傳的圖片和設定都會清除。')) return;
   try { await api('/api/session/clear', { session_id: ST.sid }); } catch {}
   location.reload();
 }

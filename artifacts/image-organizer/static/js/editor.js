@@ -21,7 +21,6 @@
       annotateTab.style.display = tab === 'annotate' ? '' : 'none';
       quickTab.style.display    = tab === 'quick'    ? '' : 'none';
       stepNav.style.display     = tab === 'merge'    ? '' : 'none';
-      btnReset.style.display    = tab === 'merge'    ? '' : 'none';
 
       if (tab === 'quick') initQuickMerge();
     });
