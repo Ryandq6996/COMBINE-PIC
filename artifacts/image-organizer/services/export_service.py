@@ -9,13 +9,23 @@ def export_png_zip(session_id, upload_dir):
     export_dir = os.path.join(upload_dir, session_id, 'export')
     os.makedirs(export_dir, exist_ok=True)
 
+    # 取第一個非空系列名作為檔名
+    series_list = st.get('series', [])
+    raw_name = ''
+    for s in series_list:
+        raw_name = (s.get('name') or '').strip()
+        if raw_name:
+            break
+    safe_name = ''.join(c for c in raw_name if c.isalnum() or c in '-_')[:40]
+    zip_name = f'併-{safe_name}' if safe_name else '併圖縮排'
+
     zip_path = os.path.join(export_dir, 'pages.zip')
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
         for rel in st.get('layout_pages', []):
             full = os.path.join(upload_dir, session_id, rel)
             if os.path.isfile(full):
                 zf.write(full, os.path.basename(full))
-    return {'zip_path': zip_path}
+    return {'zip_path': zip_path, 'zip_name': zip_name}
 
 
 def export_pdf(session_id, upload_dir):

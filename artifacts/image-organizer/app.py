@@ -108,7 +108,7 @@ def generate_layout():
 def export_png():
     sid = request.args.get('session_id')
     result = export_service.export_png_zip(sid, UPLOAD_DIR)
-    return send_file(result['zip_path'], as_attachment=True, download_name='pages.zip')
+    return send_file(result['zip_path'], as_attachment=True, download_name=f"{result['zip_name']}.zip")
 
 
 @app.route('/api/export/series_zip')
