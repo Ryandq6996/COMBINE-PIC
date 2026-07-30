@@ -971,6 +971,61 @@ main {
   color: var(--muted);
 }
 
+/* Export selection panel */
+.qk-export-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+.qk-panel-title {
+  font-size: .9rem;
+  font-weight: 600;
+  margin-bottom: .9rem;
+  color: var(--text);
+}
+.qk-series-checks {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  margin-bottom: 1.1rem;
+}
+.qk-check-item {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .55rem .75rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .12s;
+}
+.qk-check-item:hover { background: rgba(91,141,238,.06); }
+.qk-check-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.qk-check-label {
+  font-size: .88rem;
+  font-weight: 500;
+  flex: 1;
+}
+.qk-check-meta {
+  font-size: .76rem;
+  color: var(--muted);
+  background: rgba(91,141,238,.08);
+  border-radius: 20px;
+  padding: .1rem .55rem;
+  white-space: nowrap;
+}
+.qk-panel-footer {
+  display: flex;
+  gap: .65rem;
+}
+
 /* ── Reset session button (header) ───────────────────────────────────── */
 .btn-reset-session {
   margin-left: auto;

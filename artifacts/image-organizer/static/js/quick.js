@@ -51,7 +51,11 @@ async function initQuickMerge() {
     const d = await qkApi('/api/session/new', {});
     QK.sid = d.session_id;
     setupQKDropzone();
-    document.getElementById('qk-btn-export').addEventListener('click', qkExportAll);
+    document.getElementById('qk-btn-export').addEventListener('click', qkShowExportPanel);
+    document.getElementById('qk-btn-confirm').addEventListener('click', qkConfirmExport);
+    document.getElementById('qk-btn-cancel').addEventListener('click', () => {
+      document.getElementById('qk-export-panel').style.display = 'none';
+    });
   } catch (e) {
     setQKStatus('初始化失敗：' + e.message);
   }
@@ -326,20 +330,62 @@ function bindQKDrag(wrap, imgId, seriesId, thumbRow) {
   });
 }
 
-/* ── Export all series ─────────────────────────────────────────────────── */
-async function qkExportAll() {
-  const btn = document.getElementById('qk-btn-export');
-  btn.disabled = true;
-  btn.textContent = '排版中…';
+/* ── Show series selection panel ───────────────────────────────────────── */
+function qkShowExportPanel() {
+  const panel  = document.getElementById('qk-export-panel');
+  const checks = document.getElementById('qk-series-checks');
+  checks.innerHTML = '';
+
+  QK.series.filter(s => s.image_ids.length > 0).forEach(s => {
+    const ipp   = autoIpp(s.image_ids.length);
+    const pages = Math.ceil(s.image_ids.length / ipp);
+
+    const label = document.createElement('label');
+    label.className = 'qk-check-item';
+
+    const cb = document.createElement('input');
+    cb.type    = 'checkbox';
+    cb.name    = 'qk-series-sel';
+    cb.value   = s.id;
+    cb.checked = true;
+
+    const text = document.createElement('span');
+    text.className = 'qk-check-label';
+    text.textContent = s.name || '未命名系列';
+
+    const meta = document.createElement('span');
+    meta.className = 'qk-check-meta';
+    meta.textContent = `${s.image_ids.length} 張 · ${ipp} 張/頁 · ${pages} 頁`;
+
+    label.appendChild(cb);
+    label.appendChild(text);
+    label.appendChild(meta);
+    checks.appendChild(label);
+  });
+
+  panel.style.display = '';
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ── Confirm and download selected series ──────────────────────────────── */
+async function qkConfirmExport() {
+  const checked = [...document.querySelectorAll('input[name="qk-series-sel"]:checked')]
+    .map(cb => cb.value);
+  if (!checked.length) { alert('請至少勾選一個系列'); return; }
+
+  const panel   = document.getElementById('qk-export-panel');
+  const confirm = document.getElementById('qk-btn-confirm');
+  confirm.disabled  = true;
+  confirm.textContent = '排版中…';
 
   try {
-    const seriesParam = QK.series
-      .filter(s => s.image_ids.length > 0)
-      .map(s => ({ series_id: s.id, ipp: autoIpp(s.image_ids.length) }));
+    const selectedSeries = QK.series.filter(s => checked.includes(s.id) && s.image_ids.length > 0);
+    const seriesParam = selectedSeries.map(s => ({
+      series_id: s.id,
+      ipp: autoIpp(s.image_ids.length),
+    }));
 
-    if (!seriesParam.length) { alert('沒有可匯出的系列'); return; }
-
-    btn.textContent = '下載中…';
+    confirm.textContent = '下載中…';
 
     const r = await fetch('/api/quickmerge', {
       method: 'POST',
@@ -348,11 +394,8 @@ async function qkExportAll() {
     });
     if (!r.ok) throw new Error(await r.text());
 
-    // Build filename client-side from series names
-    const names = QK.series
-      .filter(s => s.image_ids.length > 0)
-      .map(s => s.name.trim())
-      .filter(Boolean);
+    // Build filename from selected series names
+    const names = selectedSeries.map(s => s.name.trim()).filter(Boolean);
     const fname = names.length === 1
       ? `併-${names[0]}.zip`
       : names.length > 1 ? `併-${names.join('、')}.zip` : '快速併圖.zip';
@@ -360,19 +403,22 @@ async function qkExportAll() {
     const blob = await r.blob();
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
-    a.href     = url;
-    a.download = fname;
+    a.href = url; a.download = fname;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    btn.textContent = '✓ 下載完成';
-    setTimeout(() => { btn.disabled = false; btn.textContent = '⬇ 合併匯出'; }, 3000);
+    confirm.textContent = '✓ 下載完成';
+    setTimeout(() => {
+      confirm.disabled    = false;
+      confirm.textContent = '✓ 確認下載';
+      panel.style.display = 'none';
+    }, 2000);
 
   } catch (e) {
     alert('匯出失敗：' + e.message);
-    btn.disabled  = false;
-    btn.textContent = '⬇ 合併匯出';
+    confirm.disabled    = false;
+    confirm.textContent = '✓ 確認下載';
   }
 }

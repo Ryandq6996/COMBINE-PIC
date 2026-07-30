@@ -70,7 +70,17 @@
 
     <div class="qk-export-bar" id="qk-export-bar" style="display:none">
       <button class="btn btn-success" id="qk-btn-export">⬇ 合併匯出</button>
-      <span class="qk-export-hint">自動依系列張數排版，下載 ZIP（檔名：併-系列名）</span>
+      <span class="qk-export-hint">點擊後選擇要合併的系列</span>
+    </div>
+
+    <!-- Series selection panel -->
+    <div class="qk-export-panel" id="qk-export-panel" style="display:none">
+      <div class="qk-panel-title">選擇要合併的系列</div>
+      <div id="qk-series-checks" class="qk-series-checks"></div>
+      <div class="qk-panel-footer">
+        <button class="btn btn-success" id="qk-btn-confirm">✓ 確認下載</button>
+        <button class="btn btn-secondary" id="qk-btn-cancel">取消</button>
+      </div>
     </div>
   </div><!-- /tab-quick -->
 
