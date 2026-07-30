@@ -159,11 +159,28 @@ function renderQKSeries() {
     });
 
     const meta = document.createElement('span');
-    meta.className = 'qk-series-meta';
-    meta.textContent = `${s.image_ids.length} 張 · 自動 ${ipp} 張/頁 · ${pages} 頁`;
+    meta.className = 'qk-series-meta' + (s.image_ids.length === 0 ? ' qk-series-empty' : '');
+    meta.textContent = s.image_ids.length === 0
+      ? '無圖片'
+      : `${s.image_ids.length} 張 · 自動 ${ipp} 張/頁 · ${pages} 頁`;
 
     hdr.appendChild(nameInp);
     hdr.appendChild(meta);
+
+    // Delete button — only shown for empty series
+    if (s.image_ids.length === 0) {
+      const del = document.createElement('button');
+      del.className = 'qk-del-btn';
+      del.title = '刪除此系列';
+      del.textContent = '✕ 刪除';
+      del.addEventListener('click', async () => {
+        QK.series = QK.series.filter(x => x.id !== s.id);
+        try { await qkApi('/api/series/update', { session_id: QK.sid, series: QK.series }); } catch (_) {}
+        renderQKSeries();
+      });
+      hdr.appendChild(del);
+    }
+
     card.appendChild(hdr);
 
     /* ─ Thumbnails ─ */
