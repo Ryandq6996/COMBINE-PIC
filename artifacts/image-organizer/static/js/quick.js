@@ -510,6 +510,16 @@ function qkRenderExportPages(pages) {
   if (!wrap || !pages || !pages.length) return;
   wrap.innerHTML = '';
 
+  // Global toolbar
+  const toolbar = document.createElement('div');
+  toolbar.className = 'qk-pages-toolbar';
+  toolbar.innerHTML = `
+    <button class="btn btn-secondary btn-sm" id="qk-pages-toggle-all">全選／取消</button>
+    <button class="btn btn-success btn-sm"   id="qk-pages-dl-sel">↓ 下載已選</button>`;
+  wrap.appendChild(toolbar);
+
+  const bust = Date.now();
+
   pages.forEach(({ series_name, files }) => {
     if (!files || !files.length) return;
 
@@ -525,15 +535,20 @@ function qkRenderExportPages(pages) {
     row.className = 'qk-pages-row';
 
     files.forEach((rel, idx) => {
-      const n    = idx + 1;
-      const src  = `/api/image/${QK.sid}/${rel}?t=${Date.now()}`;
-      const dlSrc= `/api/image/${QK.sid}/${rel}?dl=1`;
-      const fname= rel.split('/').pop();
+      const n     = idx + 1;
+      const src   = `/api/image/${QK.sid}/${rel}?t=${bust}`;
+      const dlSrc = `/api/image/${QK.sid}/${rel}?dl=1`;
+      const fname = rel.split('/').pop();
 
       const card = document.createElement('div');
       card.className = 'page-card';
       card.innerHTML = `
-        <img src="${src}" alt="第${n}頁" loading="lazy">
+        <label class="page-check-wrap">
+          <input type="checkbox" class="page-check qk-page-check" checked
+                 data-rel="${rel}" data-fname="${fname}">
+          <img src="${src}" alt="第${n}頁" loading="lazy">
+          <span class="page-check-badge">✓</span>
+        </label>
         <div class="page-footer">
           <span class="page-label">第 ${n} 頁</span>
           <a class="page-dl-btn" href="${dlSrc}" download="${fname}" title="下載第 ${n} 頁">⬇</a>
@@ -543,6 +558,29 @@ function qkRenderExportPages(pages) {
 
     section.appendChild(row);
     wrap.appendChild(section);
+  });
+
+  // Toggle all
+  wrap.querySelector('#qk-pages-toggle-all').addEventListener('click', () => {
+    const checks = [...wrap.querySelectorAll('.qk-page-check')];
+    const allChecked = checks.every(c => c.checked);
+    checks.forEach(c => { c.checked = !allChecked; });
+  });
+
+  // Download selected
+  wrap.querySelector('#qk-pages-dl-sel').addEventListener('click', async (e) => {
+    const checks = [...wrap.querySelectorAll('.qk-page-check:checked')];
+    if (!checks.length) { alert('請先勾選要下載的頁面'); return; }
+    const btn = e.currentTarget;
+    btn.disabled = true; btn.textContent = '下載中…';
+    for (let i = 0; i < checks.length; i++) {
+      const a = document.createElement('a');
+      a.href = `/api/image/${QK.sid}/${checks[i].dataset.rel}?dl=1`;
+      a.download = checks[i].dataset.fname;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      if (i < checks.length - 1) await new Promise(r => setTimeout(r, 300));
+    }
+    btn.disabled = false; btn.textContent = '↓ 下載已選';
   });
 
   wrap.style.display = '';

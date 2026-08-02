@@ -903,9 +903,49 @@ main {
   background: rgba(239,68,68,.1);
   border-color: rgba(239,68,68,.6);
 }
+/* Page card checkbox overlay */
+.page-check-wrap {
+  display: block;
+  position: relative;
+  cursor: pointer;
+}
+.page-check-wrap input.page-check {
+  position: absolute;
+  top: 6px; left: 6px;
+  width: 16px; height: 16px;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+.page-check-badge {
+  position: absolute;
+  top: 6px; left: 6px;
+  width: 18px; height: 18px;
+  border-radius: 4px;
+  border: 2px solid rgba(255,255,255,.7);
+  background: rgba(0,0,0,.25);
+  display: flex; align-items: center; justify-content: center;
+  font-size: .7rem; color: transparent;
+  pointer-events: none;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.page-check:checked ~ .page-check-badge {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.page-card:has(.page-check:not(:checked)) {
+  opacity: .45;
+}
+
 /* Quick merge page previews */
 .qk-pages-preview {
   margin-top: 1.5rem;
+}
+.qk-pages-toolbar {
+  display: flex;
+  gap: .5rem;
+  margin-bottom: 1rem;
 }
 .qk-pages-section {
   margin-bottom: 1.25rem;

@@ -759,7 +759,11 @@ function renderLayoutPreview(pages, containerId) {
     const src   = `${imgUrl(rel)}?t=${bust}`;
     const dlSrc = `${imgUrl(rel)}?dl=1`;
     card.innerHTML = `
-      <img src="${src}" alt="第${n}頁" loading="lazy">
+      <label class="page-check-wrap">
+        <input type="checkbox" class="page-check" checked data-rel="${rel}" data-fname="${fname}">
+        <img src="${src}" alt="第${n}頁" loading="lazy">
+        <span class="page-check-badge">✓</span>
+      </label>
       <div class="page-footer">
         <span class="page-label">第 ${n} 頁</span>
         <a class="page-dl-btn" href="${dlSrc}" download="${fname}" title="下載第 ${n} 頁">⬇</a>
@@ -785,22 +789,27 @@ function initExport() {
   });
   const dlImgsBtn = document.getElementById('btn-dl-imgs');
   if (dlImgsBtn) dlImgsBtn.addEventListener('click', async () => {
-    if (!ST.layoutPages || !ST.layoutPages.length) return;
+    const checks = [...document.querySelectorAll('#export-preview .page-check:checked')];
+    if (!checks.length) { alert('請先勾選要下載的頁面'); return; }
     setBadge(7, '下載中', 'running');
     const layoutName = getLayoutName();
-    for (let i = 0; i < ST.layoutPages.length; i++) {
-      const rel   = ST.layoutPages[i];
-      const n     = String(i + 1).padStart(3, '0');
-      const fname = `${layoutName}_${n}.jpg`;
+    for (let i = 0; i < checks.length; i++) {
+      const rel   = checks[i].dataset.rel;
+      const fname = checks[i].dataset.fname.replace(/\.jpg$/, '') || `page_${String(i+1).padStart(3,'0')}`;
       const a     = document.createElement('a');
       a.href     = `${imgUrl(rel)}?dl=1`;
-      a.download = fname;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      if (i < ST.layoutPages.length - 1) await new Promise(r => setTimeout(r, 300));
+      a.download = `${layoutName}_${fname}`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      if (i < checks.length - 1) await new Promise(r => setTimeout(r, 300));
     }
     setBadge(7, '完成', 'done');
+  });
+
+  const toggleAllBtn = document.getElementById('btn-toggle-all');
+  if (toggleAllBtn) toggleAllBtn.addEventListener('click', () => {
+    const checks = [...document.querySelectorAll('#export-preview .page-check')];
+    const allChecked = checks.every(c => c.checked);
+    checks.forEach(c => { c.checked = !allChecked; });
   });
 }
 
