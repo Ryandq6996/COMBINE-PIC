@@ -58,7 +58,8 @@ async function initQuickMerge() {
     QK.sid = d.session_id;
     setupQKDropzone();
     document.getElementById('qk-btn-export').addEventListener('click', qkShowExportPanel);
-    document.getElementById('qk-btn-confirm').addEventListener('click', qkConfirmExport);
+    document.getElementById('qk-btn-confirm').addEventListener('click', () => qkExport('zip'));
+    document.getElementById('qk-btn-dl-imgs').addEventListener('click', () => qkExport('imgs'));
     document.getElementById('qk-btn-cancel').addEventListener('click', () => {
       document.getElementById('qk-export-panel').style.display = 'none';
     });
@@ -427,16 +428,21 @@ function qkShowExportPanel() {
   panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-/* ── Confirm and download selected series ──────────────────────────────── */
-async function qkConfirmExport() {
+/* ── Generate pages + download (mode: 'zip' | 'imgs') ──────────────────── */
+async function qkExport(mode) {
   const checked = [...document.querySelectorAll('input[name="qk-series-sel"]:checked')]
     .map(cb => cb.value);
   if (!checked.length) { alert('請至少勾選一個系列'); return; }
 
-  const panel      = document.getElementById('qk-export-panel');
-  const confirmBtn = document.getElementById('qk-btn-confirm');
-  confirmBtn.disabled     = true;
-  confirmBtn.textContent  = '排版中…';
+  const panel   = document.getElementById('qk-export-panel');
+  const zipBtn  = document.getElementById('qk-btn-confirm');
+  const imgsBtn = document.getElementById('qk-btn-dl-imgs');
+  const activeBtn = mode === 'zip' ? zipBtn : imgsBtn;
+  const origText  = activeBtn.textContent;
+
+  zipBtn.disabled  = true;
+  imgsBtn.disabled = true;
+  activeBtn.textContent = '排版中…';
 
   try {
     const selectedSeries = QK.series.filter(s => checked.includes(s.id) && s.image_ids.length > 0);
@@ -445,7 +451,7 @@ async function qkConfirmExport() {
       ipp: autoIpp(s.image_ids.length),
     }));
 
-    // Step 1: generate pages, get JSON back
+    // Generate pages on server
     const r = await fetch('/api/quickmerge', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -454,32 +460,50 @@ async function qkConfirmExport() {
     if (!r.ok) throw new Error(await r.text());
     const data = await r.json();
 
-    // Step 2: trigger ZIP download via redirect
     const names   = selectedSeries.map(s => s.name.trim()).filter(Boolean);
-    const zipName = names.length === 1
+    const baseName = names.length === 1
       ? `併-${names[0]}`
       : names.length > 1 ? `併-${names.join('、')}` : '快速併圖';
 
-    confirmBtn.textContent = '下載中…';
-    const a = document.createElement('a');
-    a.href = `/api/quickmerge/download?session_id=${QK.sid}&name=${encodeURIComponent(zipName)}`;
-    a.download = `${zipName}.zip`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    activeBtn.textContent = '下載中…';
 
-    // Step 3: render individual page previews
+    if (mode === 'zip') {
+      // Trigger ZIP download
+      const a = document.createElement('a');
+      a.href = `/api/quickmerge/download?session_id=${QK.sid}&name=${encodeURIComponent(baseName)}`;
+      a.download = `${baseName}.zip`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    } else {
+      // Download each page individually
+      const allFiles = (data.pages || []).flatMap(p => p.files || []);
+      for (let i = 0; i < allFiles.length; i++) {
+        const rel   = allFiles[i];
+        const fname = rel.split('/').pop();
+        const a     = document.createElement('a');
+        a.href     = `/api/image/${QK.sid}/${rel}?dl=1`;
+        a.download = fname;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        if (i < allFiles.length - 1) await new Promise(r => setTimeout(r, 300));
+      }
+    }
+
+    // Always render page previews
     qkRenderExportPages(data.pages);
 
-    confirmBtn.textContent = '✓ 下載完成';
+    activeBtn.textContent = '✓ 完成';
     setTimeout(() => {
-      confirmBtn.disabled    = false;
-      confirmBtn.textContent = '✓ 確認下載';
-      panel.style.display    = 'none';
+      zipBtn.disabled  = false;
+      imgsBtn.disabled = false;
+      zipBtn.textContent  = '↓ 下載 ZIP';
+      imgsBtn.textContent = '↓ 下載圖片';
+      panel.style.display = 'none';
     }, 2000);
 
   } catch (e) {
     alert('匯出失敗：' + e.message);
-    confirmBtn.disabled    = false;
-    confirmBtn.textContent = '✓ 確認下載';
+    zipBtn.disabled  = false;
+    imgsBtn.disabled = false;
+    activeBtn.textContent = origText;
   }
 }
 
