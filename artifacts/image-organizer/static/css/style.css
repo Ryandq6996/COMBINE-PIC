@@ -903,6 +903,26 @@ main {
   background: rgba(239,68,68,.1);
   border-color: rgba(239,68,68,.6);
 }
+/* Quick merge page previews */
+.qk-pages-preview {
+  margin-top: 1.5rem;
+}
+.qk-pages-section {
+  margin-bottom: 1.25rem;
+}
+.qk-pages-title {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: .5rem;
+  padding-left: .1rem;
+}
+.qk-pages-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+
 .qk-dl-series-btn {
   margin-left: auto;
   padding: .2rem .65rem;

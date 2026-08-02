@@ -40,6 +40,8 @@ def quickmerge(session_id, series_list, upload_dir):
 
     zip_path = os.path.join(export_dir, 'quickmerge.zip')
 
+    all_pages = []  # [{series_name, files:[rel_path, ...]}]
+
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
         for item in active:
             sid = item['series_id']
@@ -54,13 +56,13 @@ def quickmerge(session_id, series_list, upload_dir):
             if not imgs:
                 continue
 
-            # Generate layout pages for this series in its own subdirectory
             s_dir = os.path.join(qm_dir, sid)
             os.makedirs(s_dir, exist_ok=True)
 
             row_layout = layout_service._LAYOUTS.get(ipp, [2, 2])
             chunks = [imgs[i:i + ipp] for i in range(0, len(imgs), ipp)]
 
+            series_files = []
             for p_idx, chunk in enumerate(chunks):
                 srcs = []
                 for img in chunk:
@@ -74,5 +76,9 @@ def quickmerge(session_id, series_list, upload_dir):
                 out   = os.path.join(s_dir, fname)
                 layout_service._render_page(srcs, row_layout, out)
                 zf.write(out, fname)
+                series_files.append(f'quicklayout/{sid}/{fname}')
 
-    return {'zip_path': zip_path, 'zip_name': zip_name}
+            if series_files:
+                all_pages.append({'series_name': series_name, 'files': series_files})
+
+    return {'zip_path': zip_path, 'zip_name': zip_name, 'pages': all_pages}

@@ -110,14 +110,24 @@ def quickmerge():
     try:
         result = quickmerge_service.quickmerge(
             data['session_id'], data['series'], UPLOAD_DIR)
-        return send_file(
-            result['zip_path'],
-            as_attachment=True,
-            download_name=f"{result['zip_name']}.zip",
-            mimetype='application/zip'
-        )
+        return jsonify({
+            'zip_name': result['zip_name'],
+            'pages':    result['pages'],
+        })
     except Exception as e:
         return jsonify({'error': str(e)}), 400
+
+
+@app.route('/api/quickmerge/download')
+def quickmerge_download():
+    sid      = request.args.get('session_id', '')
+    zip_name = request.args.get('name', '快速併圖').strip()
+    zip_path = os.path.join(UPLOAD_DIR, sid, 'export', 'quickmerge.zip')
+    if not os.path.isfile(zip_path):
+        return jsonify({'error': 'not found'}), 404
+    return send_file(zip_path, as_attachment=True,
+                     download_name=f'{zip_name}.zip',
+                     mimetype='application/zip')
 
 
 @app.route('/api/export/png')
@@ -159,6 +169,9 @@ def serve_image(session_id, rel_path):
     full = os.path.join(UPLOAD_DIR, session_id, rel_path)
     if not os.path.isfile(full):
         return '', 404
+    if request.args.get('dl'):
+        return send_file(full, as_attachment=True,
+                         download_name=os.path.basename(full))
     return send_file(full)
 
 

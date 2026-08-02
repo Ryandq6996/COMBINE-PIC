@@ -433,52 +433,97 @@ async function qkConfirmExport() {
     .map(cb => cb.value);
   if (!checked.length) { alert('請至少勾選一個系列'); return; }
 
-  const panel   = document.getElementById('qk-export-panel');
-  const confirm = document.getElementById('qk-btn-confirm');
-  confirm.disabled  = true;
-  confirm.textContent = '排版中…';
+  const panel      = document.getElementById('qk-export-panel');
+  const confirmBtn = document.getElementById('qk-btn-confirm');
+  confirmBtn.disabled     = true;
+  confirmBtn.textContent  = '排版中…';
 
   try {
     const selectedSeries = QK.series.filter(s => checked.includes(s.id) && s.image_ids.length > 0);
-    const seriesParam = selectedSeries.map(s => ({
+    const seriesParam    = selectedSeries.map(s => ({
       series_id: s.id,
       ipp: autoIpp(s.image_ids.length),
     }));
 
-    confirm.textContent = '下載中…';
-
+    // Step 1: generate pages, get JSON back
     const r = await fetch('/api/quickmerge', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: QK.sid, series: seriesParam }),
     });
     if (!r.ok) throw new Error(await r.text());
+    const data = await r.json();
 
-    // Build filename from selected series names
-    const names = selectedSeries.map(s => s.name.trim()).filter(Boolean);
-    const fname = names.length === 1
-      ? `併-${names[0]}.zip`
-      : names.length > 1 ? `併-${names.join('、')}.zip` : '快速併圖.zip';
+    // Step 2: trigger ZIP download via redirect
+    const names   = selectedSeries.map(s => s.name.trim()).filter(Boolean);
+    const zipName = names.length === 1
+      ? `併-${names[0]}`
+      : names.length > 1 ? `併-${names.join('、')}` : '快速併圖';
 
-    const blob = await r.blob();
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href = url; a.download = fname;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    confirmBtn.textContent = '下載中…';
+    const a = document.createElement('a');
+    a.href = `/api/quickmerge/download?session_id=${QK.sid}&name=${encodeURIComponent(zipName)}`;
+    a.download = `${zipName}.zip`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
 
-    confirm.textContent = '✓ 下載完成';
+    // Step 3: render individual page previews
+    qkRenderExportPages(data.pages);
+
+    confirmBtn.textContent = '✓ 下載完成';
     setTimeout(() => {
-      confirm.disabled    = false;
-      confirm.textContent = '✓ 確認下載';
-      panel.style.display = 'none';
+      confirmBtn.disabled    = false;
+      confirmBtn.textContent = '✓ 確認下載';
+      panel.style.display    = 'none';
     }, 2000);
 
   } catch (e) {
     alert('匯出失敗：' + e.message);
-    confirm.disabled    = false;
-    confirm.textContent = '✓ 確認下載';
+    confirmBtn.disabled    = false;
+    confirmBtn.textContent = '✓ 確認下載';
   }
+}
+
+/* ── Render quick merge page previews with individual download buttons ──── */
+function qkRenderExportPages(pages) {
+  const wrap = document.getElementById('qk-pages-preview');
+  if (!wrap || !pages || !pages.length) return;
+  wrap.innerHTML = '';
+
+  pages.forEach(({ series_name, files }) => {
+    if (!files || !files.length) return;
+
+    const section = document.createElement('div');
+    section.className = 'qk-pages-section';
+
+    const title = document.createElement('div');
+    title.className = 'qk-pages-title';
+    title.textContent = series_name || '系列';
+    section.appendChild(title);
+
+    const row = document.createElement('div');
+    row.className = 'qk-pages-row';
+
+    files.forEach((rel, idx) => {
+      const n    = idx + 1;
+      const src  = `/api/image/${QK.sid}/${rel}?t=${Date.now()}`;
+      const dlSrc= `/api/image/${QK.sid}/${rel}?dl=1`;
+      const fname= rel.split('/').pop();
+
+      const card = document.createElement('div');
+      card.className = 'page-card';
+      card.innerHTML = `
+        <img src="${src}" alt="第${n}頁" loading="lazy">
+        <div class="page-footer">
+          <span class="page-label">第 ${n} 頁</span>
+          <a class="page-dl-btn" href="${dlSrc}" download="${fname}" title="下載第 ${n} 頁">⬇</a>
+        </div>`;
+      row.appendChild(card);
+    });
+
+    section.appendChild(row);
+    wrap.appendChild(section);
+  });
+
+  wrap.style.display = '';
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }

@@ -755,13 +755,14 @@ function renderLayoutPreview(pages, containerId) {
     const n = i + 1;
     const card = document.createElement('div');
     card.className = 'page-card';
-    const fname = `page_${String(n).padStart(3, '0')}.png`;
-    const src = `${imgUrl(rel)}?t=${bust}`;
+    const fname = `page_${String(n).padStart(3, '0')}.jpg`;
+    const src   = `${imgUrl(rel)}?t=${bust}`;
+    const dlSrc = `${imgUrl(rel)}?dl=1`;
     card.innerHTML = `
       <img src="${src}" alt="第${n}頁" loading="lazy">
       <div class="page-footer">
         <span class="page-label">第 ${n} 頁</span>
-        <a class="page-dl-btn" href="${src}" download="${fname}" title="下載第 ${n} 頁">⬇</a>
+        <a class="page-dl-btn" href="${dlSrc}" download="${fname}" title="下載第 ${n} 頁">⬇</a>
       </div>`;
     wrap.appendChild(card);
   });
