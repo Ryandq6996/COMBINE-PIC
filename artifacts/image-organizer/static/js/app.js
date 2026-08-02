@@ -783,6 +783,24 @@ function initExport() {
     window.location.href = `/api/export/pdf?session_id=${ST.sid}`;
     setTimeout(() => setBadge(7, '完成', 'done'), 3000);
   });
+  document.getElementById('btn-dl-imgs').addEventListener('click', async () => {
+    if (!ST.layoutPages || !ST.layoutPages.length) return;
+    setBadge(7, '下載中', 'running');
+    const layoutName = getLayoutName();
+    for (let i = 0; i < ST.layoutPages.length; i++) {
+      const rel   = ST.layoutPages[i];
+      const n     = String(i + 1).padStart(3, '0');
+      const fname = `${layoutName}_${n}.jpg`;
+      const a     = document.createElement('a');
+      a.href     = `${imgUrl(rel)}?dl=1`;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      if (i < ST.layoutPages.length - 1) await new Promise(r => setTimeout(r, 300));
+    }
+    setBadge(7, '完成', 'done');
+  });
 }
 
 function getLayoutName() {
