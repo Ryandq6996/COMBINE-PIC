@@ -783,7 +783,8 @@ function initExport() {
     window.location.href = `/api/export/pdf?session_id=${ST.sid}`;
     setTimeout(() => setBadge(7, '完成', 'done'), 3000);
   });
-  document.getElementById('btn-dl-imgs').addEventListener('click', async () => {
+  const dlImgsBtn = document.getElementById('btn-dl-imgs');
+  if (dlImgsBtn) dlImgsBtn.addEventListener('click', async () => {
     if (!ST.layoutPages || !ST.layoutPages.length) return;
     setBadge(7, '下載中', 'running');
     const layoutName = getLayoutName();

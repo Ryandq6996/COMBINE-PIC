@@ -57,12 +57,11 @@ async function initQuickMerge() {
     const d = await qkApi('/api/session/new', {});
     QK.sid = d.session_id;
     setupQKDropzone();
-    document.getElementById('qk-btn-export').addEventListener('click', qkShowExportPanel);
-    document.getElementById('qk-btn-confirm').addEventListener('click', () => qkExport('zip'));
-    document.getElementById('qk-btn-dl-imgs').addEventListener('click', () => qkExport('imgs'));
-    document.getElementById('qk-btn-cancel').addEventListener('click', () => {
-      document.getElementById('qk-export-panel').style.display = 'none';
-    });
+    const _bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    _bind('qk-btn-export',  qkShowExportPanel);
+    _bind('qk-btn-confirm', () => qkExport('zip'));
+    _bind('qk-btn-dl-imgs', () => qkExport('imgs'));
+    _bind('qk-btn-cancel',  () => { document.getElementById('qk-export-panel').style.display = 'none'; });
   } catch (e) {
     setQKStatus('初始化失敗：' + e.message);
   }
@@ -437,12 +436,12 @@ async function qkExport(mode) {
   const panel   = document.getElementById('qk-export-panel');
   const zipBtn  = document.getElementById('qk-btn-confirm');
   const imgsBtn = document.getElementById('qk-btn-dl-imgs');
-  const activeBtn = mode === 'zip' ? zipBtn : imgsBtn;
-  const origText  = activeBtn.textContent;
+  const activeBtn = mode === 'zip' ? zipBtn : (imgsBtn || zipBtn);
+  const origText  = activeBtn ? activeBtn.textContent : '';
 
-  zipBtn.disabled  = true;
-  imgsBtn.disabled = true;
-  activeBtn.textContent = '排版中…';
+  if (zipBtn)  zipBtn.disabled  = true;
+  if (imgsBtn) imgsBtn.disabled = true;
+  if (activeBtn) activeBtn.textContent = '排版中…';
 
   try {
     const selectedSeries = QK.series.filter(s => checked.includes(s.id) && s.image_ids.length > 0);
@@ -490,20 +489,18 @@ async function qkExport(mode) {
     // Always render page previews
     qkRenderExportPages(data.pages);
 
-    activeBtn.textContent = '✓ 完成';
+    if (activeBtn) activeBtn.textContent = '✓ 完成';
     setTimeout(() => {
-      zipBtn.disabled  = false;
-      imgsBtn.disabled = false;
-      zipBtn.textContent  = '↓ 下載 ZIP';
-      imgsBtn.textContent = '↓ 下載圖片';
+      if (zipBtn)  { zipBtn.disabled  = false; zipBtn.textContent  = '↓ 下載 ZIP'; }
+      if (imgsBtn) { imgsBtn.disabled = false; imgsBtn.textContent = '↓ 下載圖片'; }
       panel.style.display = 'none';
     }, 2000);
 
   } catch (e) {
     alert('匯出失敗：' + e.message);
-    zipBtn.disabled  = false;
-    imgsBtn.disabled = false;
-    activeBtn.textContent = origText;
+    if (zipBtn)    zipBtn.disabled    = false;
+    if (imgsBtn)   imgsBtn.disabled   = false;
+    if (activeBtn) activeBtn.textContent = origText;
   }
 }
 
