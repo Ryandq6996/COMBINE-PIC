@@ -72,7 +72,8 @@ def quickmerge(session_id, series_list, upload_dir):
                 if not srcs:
                     continue
 
-                fname = f'{series_name}_{p_idx + 1:02d}.jpg'
+                fname = (f'{series_name}.jpg' if len(chunks) == 1
+                         else f'{series_name}_{p_idx + 1}.jpg')
                 out   = os.path.join(s_dir, fname)
                 layout_service._render_page(srcs, row_layout, out)
                 zf.write(out, fname)
