@@ -78,7 +78,7 @@ def export_series_zip(session_id, series_id, upload_dir):
             img = id_to_img.get(img_id)
             if not img:
                 continue
-            rel = img.get('cropped') or img.get('path')
+            rel = img.get('cropped') or img.get('original')
             if not rel:
                 continue
             full = os.path.join(upload_dir, session_id, rel)
