@@ -598,6 +598,7 @@ main {
   box-shadow: 0 0 0 2px rgba(91,141,238,.25);
 }
 .series-thumb.st-dragging { opacity: .35; cursor: grabbing; }
+.series-thumb.drag-over { box-shadow: 0 0 0 2.5px var(--accent); border-radius: 6px; }
 .series-thumb { cursor: grab; }
 .series-thumb:active { cursor: grabbing; }
 

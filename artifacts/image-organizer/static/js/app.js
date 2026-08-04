@@ -158,6 +158,65 @@ function renderThumbs() {
 /* ════════════════════════════════════════════════════════════════════════════
    STAGE 2 – Series
 ════════════════════════════════════════════════════════════════════════════ */
+const _stDrag = { imgId: null, fromSid: null };
+
+function bindMainDrag(el, imgId, sid, thumbsEl) {
+  el.draggable = true;
+
+  el.addEventListener('dragstart', e => {
+    _stDrag.imgId   = imgId;
+    _stDrag.fromSid = sid;
+    el.classList.add('st-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', imgId);
+    document.querySelectorAll('.series-card').forEach(c => c.classList.add('series-drop-eligible'));
+  });
+
+  el.addEventListener('dragend', () => {
+    el.classList.remove('st-dragging');
+    document.querySelectorAll('.series-thumb.drag-over').forEach(x => x.classList.remove('drag-over'));
+    document.querySelectorAll('.series-card').forEach(c => {
+      c.classList.remove('series-drop-eligible');
+      c.classList.remove('series-drag-target');
+    });
+    _stDrag.imgId   = null;
+    _stDrag.fromSid = null;
+  });
+
+  el.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (_stDrag.imgId === imgId) return;
+    document.querySelectorAll('.series-thumb.drag-over').forEach(x => x.classList.remove('drag-over'));
+    el.classList.add('drag-over');
+    // Within same series: live DOM reorder
+    if (_stDrag.fromSid === sid) {
+      const dragging = thumbsEl.querySelector('.st-dragging');
+      if (dragging && dragging !== el) {
+        const rect = el.getBoundingClientRect();
+        if (e.clientX < rect.left + rect.width / 2) thumbsEl.insertBefore(dragging, el);
+        else thumbsEl.insertBefore(dragging, el.nextSibling);
+      }
+    }
+  });
+
+  el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+
+  el.addEventListener('drop', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    el.classList.remove('drag-over');
+    if (!_stDrag.imgId || _stDrag.imgId === imgId) return;
+    if (_stDrag.fromSid === sid) {
+      // Commit DOM order to data
+      const s = ST.series.find(x => x.id === sid);
+      if (s) s.image_ids = [...thumbsEl.querySelectorAll('.series-thumb')].map(x => x.dataset.imgId);
+      syncSeriesState();
+    } else {
+      moveImage(_stDrag.imgId, _stDrag.fromSid, sid);
+    }
+  });
+}
 function renderSeries() {
   const wrap = document.getElementById('series-container');
   wrap.innerHTML = '';
@@ -212,10 +271,9 @@ function makeSeriesCard(s) {
     t.innerHTML = `
       <img src="${imgUrl(img.thumb)}" alt="" loading="lazy">
       <div class="st-move">
-        <button class="tc-move-btn" data-img="${id}">移至...</button>
+        <button class="tc-move-btn" data-img="${id}" title="移到其他系列">⇄</button>
         <button class="tc-del-btn" data-img="${id}" title="刪除此圖片">×</button>
       </div>`;
-    t.draggable = true;
     t.querySelector('.tc-move-btn').addEventListener('click', e => {
       e.stopPropagation();
       showMoveMenu(e.currentTarget, id, s.id);
@@ -224,38 +282,24 @@ function makeSeriesCard(s) {
       e.stopPropagation();
       deleteImage(id, s.id);
     });
-    t.addEventListener('dragstart', e => {
-      e.dataTransfer.setData('imgId', id);
-      e.dataTransfer.setData('fromSid', s.id);
-      e.dataTransfer.effectAllowed = 'move';
-      t.classList.add('st-dragging');
-      document.querySelectorAll('.series-card').forEach(c => c.classList.add('series-drop-eligible'));
-    });
-    t.addEventListener('dragend', () => {
-      t.classList.remove('st-dragging');
-      document.querySelectorAll('.series-card').forEach(c => {
-        c.classList.remove('series-drop-eligible');
-        c.classList.remove('series-drag-target');
-      });
-    });
+    bindMainDrag(t, id, s.id, thumbs);
     thumbs.appendChild(t);
   });
 
-  // Drop zone: accept drags from other series
-  thumbs.addEventListener('dragover', e => {
+  // Card-level drop for empty area
+  card.addEventListener('dragover', e => {
+    if (_stDrag.fromSid === s.id) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
     card.classList.add('series-drag-target');
   });
-  thumbs.addEventListener('dragleave', e => {
+  card.addEventListener('dragleave', e => {
     if (!card.contains(e.relatedTarget)) card.classList.remove('series-drag-target');
   });
-  thumbs.addEventListener('drop', e => {
+  card.addEventListener('drop', e => {
     e.preventDefault();
     card.classList.remove('series-drag-target');
-    const imgId = e.dataTransfer.getData('imgId');
-    const fromSid = e.dataTransfer.getData('fromSid');
-    if (imgId && fromSid && fromSid !== s.id) moveImage(imgId, fromSid, s.id);
+    if (!_stDrag.imgId || _stDrag.fromSid === s.id) return;
+    moveImage(_stDrag.imgId, _stDrag.fromSid, s.id);
   });
 
   body.appendChild(thumbs);
