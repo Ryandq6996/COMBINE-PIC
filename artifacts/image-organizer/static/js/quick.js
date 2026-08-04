@@ -367,18 +367,10 @@ async function qkDownloadSeries(s, btn) {
   btn.disabled = true;
   btn.textContent = '排版中…';
   try {
-    const ipp = autoIpp(s.image_ids.length);
-    // Step 1: generate pages (returns JSON)
-    const r = await fetch('/api/quickmerge', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session_id: QK.sid, series: [{ series_id: s.id, ipp }] }),
-    });
-    if (!r.ok) throw new Error(await r.text());
-    // Step 2: download ZIP — no "併" prefix for single-series card
+    // Download original/cropped images for this series (same as ② series panel)
     const seriesName = (s.name || '系列').trim();
     const a = document.createElement('a');
-    a.href = `/api/quickmerge/download?session_id=${QK.sid}&name=${encodeURIComponent(seriesName)}`;
+    a.href = `/api/export/series_zip?session_id=${QK.sid}&series_id=${s.id}`;
     a.download = `${seriesName}.zip`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     btn.textContent = '✓';
