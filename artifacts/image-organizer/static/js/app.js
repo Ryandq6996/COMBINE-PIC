@@ -798,7 +798,7 @@ function initExport() {
       const fname = checks[i].dataset.fname.replace(/\.jpg$/, '') || `page_${String(i+1).padStart(3,'0')}`;
       const a     = document.createElement('a');
       a.href     = `${imgUrl(rel)}?dl=1`;
-      a.download = `${layoutName}_${fname}`;
+      a.download = `併-${layoutName}_${fname}`;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       if (i < checks.length - 1) await new Promise(r => setTimeout(r, 300));
     }
