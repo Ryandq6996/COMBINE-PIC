@@ -441,6 +441,9 @@ async function qkExport(mode) {
       ipp: autoIpp(s.image_ids.length),
     }));
 
+    // Ensure latest image order is saved before merging
+    await qkApi('/api/series/update', { session_id: QK.sid, series: QK.series });
+
     // Generate pages on server
     const r = await fetch('/api/quickmerge', {
       method: 'POST',
