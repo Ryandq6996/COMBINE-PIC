@@ -874,6 +874,9 @@ function escHtml(s) {
 /* ── Reset session ───────────────────────────────────────────────────────── */
 async function resetSession() {
   try { await api('/api/session/clear', { session_id: ST.sid }); } catch {}
+  // Remember current tab so reload lands on the same one
+  const activeTab = document.querySelector('.main-tab.active');
+  if (activeTab) sessionStorage.setItem('activeTab', activeTab.dataset.tab);
   location.reload();
 }
 

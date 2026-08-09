@@ -11,20 +11,25 @@
   const annotateTab= document.getElementById('tab-annotate');
   const quickTab   = document.getElementById('tab-quick');
 
+  function switchTo(tab) {
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+    mergeTab.style.display    = tab === 'merge'    ? '' : 'none';
+    annotateTab.style.display = tab === 'annotate' ? '' : 'none';
+    quickTab.style.display    = tab === 'quick'    ? '' : 'none';
+    stepNav.style.display     = tab === 'merge'    ? '' : 'none';
+    if (tab === 'quick') initQuickMerge();
+  }
+
   tabs.forEach(btn => {
-    btn.addEventListener('click', () => {
-      tabs.forEach(t => t.classList.remove('active'));
-      btn.classList.add('active');
-      const tab = btn.dataset.tab;
-
-      mergeTab.style.display    = tab === 'merge'    ? '' : 'none';
-      annotateTab.style.display = tab === 'annotate' ? '' : 'none';
-      quickTab.style.display    = tab === 'quick'    ? '' : 'none';
-      stepNav.style.display     = tab === 'merge'    ? '' : 'none';
-
-      if (tab === 'quick') initQuickMerge();
-    });
+    btn.addEventListener('click', () => switchTo(btn.dataset.tab));
   });
+
+  // Restore tab after reset
+  const saved = sessionStorage.getItem('activeTab');
+  if (saved) {
+    sessionStorage.removeItem('activeTab');
+    switchTo(saved);
+  }
 })();
 
 /* ── 16-colour palette ─────────────────────────────────────────────────── */
