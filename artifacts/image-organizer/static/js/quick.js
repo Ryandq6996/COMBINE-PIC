@@ -62,6 +62,12 @@ async function initQuickMerge() {
     _bind('qk-btn-confirm', () => qkExport('zip'));
     _bind('qk-btn-dl-imgs', () => qkExport('imgs'));
     _bind('qk-btn-cancel',  () => { document.getElementById('qk-export-panel').style.display = 'none'; });
+    _bind('qk-btn-add-series', () => {
+      const id = `qs_${Date.now()}`;
+      QK.series.push({ id, name: `新系列 ${QK.series.length + 1}`, image_ids: [] });
+      qkApi('/api/series/update', { session_id: QK.sid, series: QK.series }).catch(() => {});
+      renderQKSeries();
+    });
   } catch (e) {
     setQKStatus('初始化失敗：' + e.message);
   }
@@ -225,6 +231,20 @@ function renderQKSeries() {
         mv.addEventListener('click', e => { e.stopPropagation(); showQKMoveMenu(mv, id, s.id); });
         wrap2.appendChild(mv);
       }
+
+      // Delete image button
+      const delImg = document.createElement('button');
+      delImg.className = 'qk-del-img-btn';
+      delImg.title = '刪除此圖片';
+      delImg.textContent = '×';
+      delImg.addEventListener('click', e => {
+        e.stopPropagation();
+        s.image_ids = s.image_ids.filter(i => i !== id);
+        QK.images = QK.images.filter(i => i.id !== id);
+        qkApi('/api/series/update', { session_id: QK.sid, series: QK.series }).catch(() => {});
+        renderQKSeries();
+      });
+      wrap2.appendChild(delImg);
 
       bindQKDrag(wrap2, id, s.id, thumbRow);
       thumbRow.appendChild(wrap2);
@@ -435,14 +455,22 @@ async function qkExport(mode) {
   if (activeBtn) activeBtn.textContent = '排版中…';
 
   try {
+    // Sync DOM order → QK.series (catches any drag that didn't fire drop on a thumb)
+    document.querySelectorAll('.qk-series-card').forEach(card => {
+      const sid = card.dataset.sid;
+      const s   = QK.series.find(x => x.id === sid);
+      if (!s) return;
+      const domIds = [...card.querySelectorAll('.qk-thumb-wrap')].map(t => t.dataset.imgId);
+      if (domIds.length > 0) s.image_ids = domIds;
+    });
+
     const selectedSeries = QK.series.filter(s => checked.includes(s.id) && s.image_ids.length > 0);
-    const seriesParam    = selectedSeries.map(s => ({
+    // Pass image_ids directly so server doesn't rely on stored state
+    const seriesParam = selectedSeries.map(s => ({
       series_id: s.id,
       ipp: autoIpp(s.image_ids.length),
+      image_ids: [...s.image_ids],
     }));
-
-    // Ensure latest image order is saved before merging
-    await qkApi('/api/series/update', { session_id: QK.sid, series: QK.series });
 
     // Generate pages on server
     const r = await fetch('/api/quickmerge', {

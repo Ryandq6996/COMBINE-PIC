@@ -1037,6 +1037,30 @@ main {
 }
 .qk-thumb-wrap:hover .qk-move-btn { opacity: 1; }
 
+.qk-del-img-btn {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(220,53,69,.85);
+  color: #fff;
+  font-size: .7rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity .15s;
+  padding: 0;
+  z-index: 3;
+}
+.qk-thumb-wrap:hover .qk-del-img-btn { opacity: 1; }
+.qk-del-img-btn:hover { background: #dc3545; }
+
 /* Move menu */
 .qk-move-menu {
   position: absolute;

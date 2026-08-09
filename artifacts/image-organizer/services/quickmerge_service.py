@@ -51,7 +51,8 @@ def quickmerge(session_id, series_list, upload_dir):
                 continue
 
             series_name = (series.get('name') or '系列').strip() or '系列'
-            img_ids = series.get('image_ids', [])
+            # Prefer image_ids from request (reflects client-side reorder)
+            img_ids = item.get('image_ids') or series.get('image_ids', [])
             imgs = [id_to_img[i] for i in img_ids if i in id_to_img]
             if not imgs:
                 continue
