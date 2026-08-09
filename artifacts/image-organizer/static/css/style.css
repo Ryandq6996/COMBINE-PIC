@@ -602,6 +602,79 @@ main {
 .series-thumb { cursor: grab; }
 .series-thumb:active { cursor: grabbing; }
 
+/* Checkbox on series-thumb */
+.thumb-check {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  z-index: 4;
+  accent-color: var(--accent);
+  opacity: 0;
+  transition: opacity .15s;
+}
+.series-thumb:hover .thumb-check,
+.series-thumb .thumb-check:checked { opacity: 1; }
+.series-thumb.thumb-selected {
+  box-shadow: 0 0 0 2.5px var(--accent);
+  border-radius: 6px;
+}
+
+/* tc-del-btn when not inside .st-move */
+.series-thumb > .tc-del-btn {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(220,53,69,.85);
+  color: #fff;
+  font-size: .7rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity .15s;
+  padding: 0;
+  z-index: 3;
+}
+.series-thumb:hover > .tc-del-btn { opacity: 1; }
+.series-thumb > .tc-del-btn:hover { background: #dc3545; }
+
+/* Batch-move button in series header */
+.batch-move-btn {
+  margin-left: .4rem;
+  font-size: .75rem;
+  padding: .2rem .55rem;
+  white-space: nowrap;
+}
+
+/* QK checkbox */
+.qk-thumb-check {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  z-index: 4;
+  accent-color: var(--accent);
+  opacity: 0;
+  transition: opacity .15s;
+}
+.qk-thumb-wrap:hover .qk-thumb-check,
+.qk-thumb-wrap .qk-thumb-check:checked { opacity: 1; }
+.qk-thumb-wrap.qk-thumb-selected {
+  box-shadow: 0 0 0 2.5px var(--accent);
+  border-radius: 6px;
+}
+
 /* ── Series selector (Stage 6) ────────────────────────────────────────── */
 .series-selector {
   margin-bottom: .75rem;

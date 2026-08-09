@@ -169,34 +169,27 @@ function bindMainDrag(el, imgId, sid, thumbsEl) {
     el.classList.add('st-dragging');
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', imgId);
-    document.querySelectorAll('.series-card').forEach(c => c.classList.add('series-drop-eligible'));
   });
 
   el.addEventListener('dragend', () => {
     el.classList.remove('st-dragging');
     document.querySelectorAll('.series-thumb.drag-over').forEach(x => x.classList.remove('drag-over'));
-    document.querySelectorAll('.series-card').forEach(c => {
-      c.classList.remove('series-drop-eligible');
-      c.classList.remove('series-drag-target');
-    });
-    _stDrag.imgId   = null;
+    _stDrag.imgId = null;
     _stDrag.fromSid = null;
   });
 
   el.addEventListener('dragover', e => {
+    if (_stDrag.fromSid !== sid) return; // only same-series
     e.preventDefault();
     e.stopPropagation();
     if (_stDrag.imgId === imgId) return;
     document.querySelectorAll('.series-thumb.drag-over').forEach(x => x.classList.remove('drag-over'));
     el.classList.add('drag-over');
-    // Within same series: live DOM reorder
-    if (_stDrag.fromSid === sid) {
-      const dragging = thumbsEl.querySelector('.st-dragging');
-      if (dragging && dragging !== el) {
-        const rect = el.getBoundingClientRect();
-        if (e.clientX < rect.left + rect.width / 2) thumbsEl.insertBefore(dragging, el);
-        else thumbsEl.insertBefore(dragging, el.nextSibling);
-      }
+    const dragging = thumbsEl.querySelector('.st-dragging');
+    if (dragging && dragging !== el) {
+      const rect = el.getBoundingClientRect();
+      if (e.clientX < rect.left + rect.width / 2) thumbsEl.insertBefore(dragging, el);
+      else thumbsEl.insertBefore(dragging, el.nextSibling);
     }
   });
 
@@ -206,16 +199,51 @@ function bindMainDrag(el, imgId, sid, thumbsEl) {
     e.preventDefault();
     e.stopPropagation();
     el.classList.remove('drag-over');
-    if (!_stDrag.imgId || _stDrag.imgId === imgId) return;
-    if (_stDrag.fromSid === sid) {
-      // Commit DOM order to data
-      const s = ST.series.find(x => x.id === sid);
-      if (s) s.image_ids = [...thumbsEl.querySelectorAll('.series-thumb')].map(x => x.dataset.imgId);
-      syncSeriesState();
-    } else {
-      moveImage(_stDrag.imgId, _stDrag.fromSid, sid);
-    }
+    if (!_stDrag.imgId || _stDrag.imgId === imgId || _stDrag.fromSid !== sid) return;
+    const s = ST.series.find(x => x.id === sid);
+    if (s) s.image_ids = [...thumbsEl.querySelectorAll('.series-thumb')].map(x => x.dataset.imgId);
+    syncSeriesState();
   });
+}
+
+function batchMoveImages(imgIds, fromSid, toSid) {
+  const from = ST.series.find(s => s.id === fromSid);
+  const to   = ST.series.find(s => s.id === toSid);
+  if (!from || !to) return;
+  const set = new Set(imgIds);
+  from.image_ids = from.image_ids.filter(id => !set.has(id));
+  to.image_ids.push(...imgIds);
+  syncSeriesState();
+  renderSeries();
+}
+
+function showBatchMoveMenu(btn, imgIds, fromSid, onDone) {
+  const menu  = document.getElementById('move-menu');
+  const items = document.getElementById('move-menu-items');
+  items.innerHTML = `<div class="move-menu-title">移至系列（${imgIds.length} 張）</div>`;
+  ST.series.forEach(s => {
+    if (s.id === fromSid) return;
+    const b = document.createElement('button');
+    b.className = 'move-menu-item';
+    b.textContent = s.name;
+    b.addEventListener('click', () => {
+      batchMoveImages(imgIds, fromSid, s.id);
+      menu.style.display = 'none';
+      onDone();
+    });
+    items.appendChild(b);
+  });
+  if (ST.series.filter(s => s.id !== fromSid).length === 0) {
+    items.innerHTML += '<div class="move-menu-empty">目前只有一個系列</div>';
+  }
+  const r = btn.getBoundingClientRect();
+  menu.style.top  = (r.bottom + 4) + 'px';
+  menu.style.left = Math.min(r.left, window.innerWidth - 180) + 'px';
+  menu.style.display = '';
+  if (_moveCleanup) _moveCleanup();
+  const close = e => { if (!menu.contains(e.target)) { menu.style.display = 'none'; document.removeEventListener('click', close); } };
+  setTimeout(() => document.addEventListener('click', close), 10);
+  _moveCleanup = () => document.removeEventListener('click', close);
 }
 function renderSeries() {
   const wrap = document.getElementById('series-container');
@@ -257,6 +285,25 @@ function makeSeriesCard(s) {
     syncSeriesState();
   });
 
+  // Batch-move button (shown when checkboxes selected)
+  const batchBtn = document.createElement('button');
+  batchBtn.className = 'btn btn-secondary btn-sm batch-move-btn';
+  batchBtn.style.display = 'none';
+  header.appendChild(batchBtn);
+
+  const selected = new Set();
+  function updateBatchBtn() {
+    if (selected.size > 0) {
+      batchBtn.style.display = '';
+      batchBtn.textContent = `移至… (${selected.size})`;
+    } else {
+      batchBtn.style.display = 'none';
+    }
+  }
+  batchBtn.addEventListener('click', () =>
+    showBatchMoveMenu(batchBtn, [...selected], s.id, () => { selected.clear(); updateBatchBtn(); })
+  );
+
   const body = document.createElement('div');
   body.className = 'series-body';
   const thumbs = document.createElement('div');
@@ -268,38 +315,30 @@ function makeSeriesCard(s) {
     const t = document.createElement('div');
     t.className = 'series-thumb';
     t.dataset.imgId = id;
-    t.innerHTML = `
-      <img src="${imgUrl(img.thumb)}" alt="" loading="lazy">
-      <div class="st-move">
-        <button class="tc-move-btn" data-img="${id}" title="移到其他系列">⇄</button>
-        <button class="tc-del-btn" data-img="${id}" title="刪除此圖片">×</button>
-      </div>`;
-    t.querySelector('.tc-move-btn').addEventListener('click', e => {
+    t.innerHTML = `<img src="${imgUrl(img.thumb)}" alt="" loading="lazy">`;
+
+    // Checkbox for batch-move
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.className = 'thumb-check';
+    cb.addEventListener('change', e => {
       e.stopPropagation();
-      showMoveMenu(e.currentTarget, id, s.id);
+      if (cb.checked) selected.add(id); else selected.delete(id);
+      t.classList.toggle('thumb-selected', cb.checked);
+      updateBatchBtn();
     });
-    t.querySelector('.tc-del-btn').addEventListener('click', e => {
-      e.stopPropagation();
-      deleteImage(id, s.id);
-    });
+    t.appendChild(cb);
+
+    // Delete button
+    const delBtn = document.createElement('button');
+    delBtn.className = 'tc-del-btn';
+    delBtn.title = '刪除此圖片';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', e => { e.stopPropagation(); deleteImage(id, s.id); });
+    t.appendChild(delBtn);
+
     bindMainDrag(t, id, s.id, thumbs);
     thumbs.appendChild(t);
-  });
-
-  // Card-level drop for empty area
-  card.addEventListener('dragover', e => {
-    if (_stDrag.fromSid === s.id) return;
-    e.preventDefault();
-    card.classList.add('series-drag-target');
-  });
-  card.addEventListener('dragleave', e => {
-    if (!card.contains(e.relatedTarget)) card.classList.remove('series-drag-target');
-  });
-  card.addEventListener('drop', e => {
-    e.preventDefault();
-    card.classList.remove('series-drag-target');
-    if (!_stDrag.imgId || _stDrag.fromSid === s.id) return;
-    moveImage(_stDrag.imgId, _stDrag.fromSid, s.id);
   });
 
   body.appendChild(thumbs);

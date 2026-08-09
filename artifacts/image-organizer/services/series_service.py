@@ -6,8 +6,8 @@ from datetime import datetime
 from services import state as state_svc
 
 # ── Thresholds ────────────────────────────────────────────────────────────────
-PHASH_HARD   = 18   # pHash ≤ 18  → definitely same series
-PHASH_SOFT   = 24   # pHash 19–24 → borderline, needs confirming signal
+PHASH_HARD   = 10   # pHash ≤ 10  → definitely same series
+PHASH_SOFT   = 18   # pHash 11–18 → borderline, needs confirming signal
 EXIF_CLOSE   = 60   # EXIF time diff ≤ 60 s + same dims → same series
 EXIF_MEDIUM  = 300  # EXIF time diff ≤ 300 s → confirming signal
 

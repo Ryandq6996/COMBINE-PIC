@@ -176,8 +176,27 @@ function renderQKSeries() {
       ? '無圖片'
       : `${ippLabel(ipp)} · ${pages} 頁`;
 
+    // Batch-move button (hidden until checkboxes selected)
+    const batchBtn = document.createElement('button');
+    batchBtn.className = 'btn btn-secondary btn-sm batch-move-btn';
+    batchBtn.style.display = 'none';
+
+    const selected = new Set();
+    function updateQKBatchBtn() {
+      if (selected.size > 0) {
+        batchBtn.style.display = '';
+        batchBtn.textContent = `移至… (${selected.size})`;
+      } else {
+        batchBtn.style.display = 'none';
+      }
+    }
+    batchBtn.addEventListener('click', () =>
+      showQKBatchMoveMenu(batchBtn, [...selected], s.id, () => { selected.clear(); updateQKBatchBtn(); })
+    );
+
     hdr.appendChild(nameInp);
     hdr.appendChild(meta);
+    hdr.appendChild(batchBtn);
 
     if (s.image_ids.length === 0) {
       // Delete button — only for empty series
@@ -222,15 +241,17 @@ function renderQKSeries() {
 
       wrap2.appendChild(el);
 
-      // Move button fallback (touch / non-drag)
-      if (QK.series.length > 1) {
-        const mv = document.createElement('button');
-        mv.className = 'qk-move-btn';
-        mv.title = '移到其他系列';
-        mv.textContent = '⇄';
-        mv.addEventListener('click', e => { e.stopPropagation(); showQKMoveMenu(mv, id, s.id); });
-        wrap2.appendChild(mv);
-      }
+      // Checkbox for batch-move
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'qk-thumb-check';
+      cb.addEventListener('change', e => {
+        e.stopPropagation();
+        if (cb.checked) selected.add(id); else selected.delete(id);
+        wrap2.classList.toggle('qk-thumb-selected', cb.checked);
+        updateQKBatchBtn();
+      });
+      wrap2.appendChild(cb);
 
       // Delete image button
       const delImg = document.createElement('button');
@@ -241,6 +262,7 @@ function renderQKSeries() {
         e.stopPropagation();
         s.image_ids = s.image_ids.filter(i => i !== id);
         QK.images = QK.images.filter(i => i.id !== id);
+        selected.delete(id);
         qkApi('/api/series/update', { session_id: QK.sid, series: QK.series }).catch(() => {});
         renderQKSeries();
       });
@@ -251,39 +273,20 @@ function renderQKSeries() {
     });
 
     card.appendChild(thumbRow);
-
-    // Card-level drop target (catch drops on empty space / between thumbs)
-    card.addEventListener('dragover', e => {
-      if (qkDrag.fromSid === s.id) return; // same series handled by thumb
-      e.preventDefault();
-      card.classList.add('qk-drop-target');
-    });
-    card.addEventListener('dragleave', e => {
-      if (!card.contains(e.relatedTarget)) card.classList.remove('qk-drop-target');
-    });
-    card.addEventListener('drop', e => {
-      e.preventDefault();
-      card.classList.remove('qk-drop-target');
-      if (!qkDrag.imgId || qkDrag.fromSid === s.id) return;
-      const fromS = QK.series.find(x => x.id === qkDrag.fromSid);
-      if (fromS) fromS.image_ids = fromS.image_ids.filter(i => i !== qkDrag.imgId);
-      s.image_ids.push(qkDrag.imgId);
-      const movedImg = QK.images.find(i => i.id === qkDrag.imgId);
-      if (movedImg) movedImg.series_id = s.id;
-      qkApi('/api/series/update', { session_id: QK.sid, series: QK.series }).catch(() => {});
-      renderQKSeries();
-    });
-
     wrap.appendChild(card);
   });
 }
 
-/* ── Move-image menu ───────────────────────────────────────────────────── */
-function showQKMoveMenu(btn, imgId, fromSid) {
+/* ── Batch-move menu for QK ────────────────────────────────────────────── */
+function showQKBatchMoveMenu(btn, imgIds, fromSid, onDone) {
   document.querySelectorAll('.qk-move-menu').forEach(m => m.remove());
-
   const menu = document.createElement('div');
   menu.className = 'qk-move-menu';
+  const title = document.createElement('div');
+  title.className = 'qk-move-item';
+  title.style.cssText = 'font-weight:600;cursor:default;opacity:.7';
+  title.textContent = `移至系列（${imgIds.length} 張）`;
+  menu.appendChild(title);
 
   QK.series.filter(s => s.id !== fromSid).forEach(target => {
     const item = document.createElement('button');
@@ -292,27 +295,36 @@ function showQKMoveMenu(btn, imgId, fromSid) {
     item.addEventListener('click', async () => {
       menu.remove();
       const fromS = QK.series.find(s => s.id === fromSid);
-      if (fromS) fromS.image_ids = fromS.image_ids.filter(i => i !== imgId);
-      target.image_ids.push(imgId);
-      const img = QK.images.find(i => i.id === imgId);
-      if (img) img.series_id = target.id;
+      const set = new Set(imgIds);
+      if (fromS) fromS.image_ids = fromS.image_ids.filter(i => !set.has(i));
+      target.image_ids.push(...imgIds);
+      imgIds.forEach(id => {
+        const img = QK.images.find(i => i.id === id);
+        if (img) img.series_id = target.id;
+      });
       try { await qkApi('/api/series/update', { session_id: QK.sid, series: QK.series }); } catch (_) {}
+      onDone();
       renderQKSeries();
     });
     menu.appendChild(item);
   });
 
+  if (QK.series.filter(s => s.id !== fromSid).length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'qk-move-item';
+    empty.style.cssText = 'opacity:.5;cursor:default';
+    empty.textContent = '目前只有一個系列';
+    menu.appendChild(empty);
+  }
+
   document.body.appendChild(menu);
   const rect = btn.getBoundingClientRect();
   menu.style.left = `${rect.left + window.scrollX}px`;
   menu.style.top  = `${rect.bottom + window.scrollY + 4}px`;
-
-  setTimeout(() => {
-    document.addEventListener('click', () => menu.remove(), { once: true });
-  }, 0);
+  setTimeout(() => { document.addEventListener('click', () => menu.remove(), { once: true }); }, 0);
 }
 
-/* ── Drag-and-drop binding for a thumbnail ─────────────────────────────── */
+/* ── Drag-and-drop binding (within-series reorder only) ─────────────────── */
 function bindQKDrag(wrap, imgId, seriesId, thumbRow) {
   wrap.draggable = true;
 
@@ -327,26 +339,22 @@ function bindQKDrag(wrap, imgId, seriesId, thumbRow) {
   wrap.addEventListener('dragend', () => {
     wrap.classList.remove('dragging');
     document.querySelectorAll('.qk-thumb-wrap.drag-over').forEach(el => el.classList.remove('drag-over'));
-    document.querySelectorAll('.qk-series-card.qk-drop-target').forEach(el => el.classList.remove('qk-drop-target'));
     qkDrag.imgId   = null;
     qkDrag.fromSid = null;
   });
 
   wrap.addEventListener('dragover', e => {
+    if (qkDrag.fromSid !== seriesId) return; // only same-series
     e.preventDefault();
-    e.stopPropagation(); // don't bubble to card-level handler
+    e.stopPropagation();
     if (qkDrag.imgId === imgId) return;
     document.querySelectorAll('.qk-thumb-wrap.drag-over').forEach(el => el.classList.remove('drag-over'));
     wrap.classList.add('drag-over');
-
-    // Within same series: reorder in DOM live
-    if (qkDrag.fromSid === seriesId) {
-      const draggingWrap = thumbRow.querySelector('.dragging');
-      if (draggingWrap && draggingWrap !== wrap) {
-        const rect = wrap.getBoundingClientRect();
-        if (e.clientX < rect.left + rect.width / 2) thumbRow.insertBefore(draggingWrap, wrap);
-        else thumbRow.insertBefore(draggingWrap, wrap.nextSibling);
-      }
+    const draggingWrap = thumbRow.querySelector('.dragging');
+    if (draggingWrap && draggingWrap !== wrap) {
+      const rect = wrap.getBoundingClientRect();
+      if (e.clientX < rect.left + rect.width / 2) thumbRow.insertBefore(draggingWrap, wrap);
+      else thumbRow.insertBefore(draggingWrap, wrap.nextSibling);
     }
   });
 
@@ -356,26 +364,9 @@ function bindQKDrag(wrap, imgId, seriesId, thumbRow) {
     e.preventDefault();
     e.stopPropagation();
     wrap.classList.remove('drag-over');
-    if (!qkDrag.imgId || qkDrag.imgId === imgId) return;
-
-    const fromS = QK.series.find(x => x.id === qkDrag.fromSid);
-    const toS   = QK.series.find(x => x.id === seriesId);
-    if (!fromS || !toS) return;
-
-    if (qkDrag.fromSid === seriesId) {
-      // Reorder within same series — read final DOM order
-      toS.image_ids = [...thumbRow.querySelectorAll('.qk-thumb-wrap')].map(el => el.dataset.imgId);
-    } else {
-      // Move between series — insert before/after drop target
-      fromS.image_ids = fromS.image_ids.filter(i => i !== qkDrag.imgId);
-      const rect = wrap.getBoundingClientRect();
-      const insertIdx = toS.image_ids.indexOf(imgId);
-      if (e.clientX < rect.left + rect.width / 2) toS.image_ids.splice(insertIdx, 0, qkDrag.imgId);
-      else toS.image_ids.splice(insertIdx + 1, 0, qkDrag.imgId);
-      const movedImg = QK.images.find(i => i.id === qkDrag.imgId);
-      if (movedImg) movedImg.series_id = seriesId;
-    }
-
+    if (!qkDrag.imgId || qkDrag.imgId === imgId || qkDrag.fromSid !== seriesId) return;
+    const toS = QK.series.find(x => x.id === seriesId);
+    if (toS) toS.image_ids = [...thumbRow.querySelectorAll('.qk-thumb-wrap')].map(el => el.dataset.imgId);
     qkApi('/api/series/update', { session_id: QK.sid, series: QK.series }).catch(() => {});
     renderQKSeries();
   });
