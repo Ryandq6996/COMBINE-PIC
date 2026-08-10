@@ -8,6 +8,7 @@ from services import state as state_svc
 # ── Thresholds ────────────────────────────────────────────────────────────────
 PHASH_HARD   = 15   # pHash ≤ 15  → definitely same series
 PHASH_SOFT   = 21   # pHash 16–21 → borderline, needs confirming signal
+CHASH_CONF   = 5    # colorhash ≤ 5  → similar background/scene (confirming)
 EXIF_CLOSE   = 60   # EXIF time diff ≤ 60 s + same dims → same series
 EXIF_MEDIUM  = 300  # EXIF time diff ≤ 300 s → confirming signal
 
@@ -15,15 +16,16 @@ EXIF_MEDIUM  = 300  # EXIF time diff ≤ 300 s → confirming signal
 # ── Per-image feature extraction ──────────────────────────────────────────────
 
 def _features(path):
-    """Return (phash, dims, exif_ts) for one image path."""
+    """Return (phash, colorhash, dims, exif_ts) for one image path."""
     try:
         pil  = Image.open(path)
         ph   = imagehash.phash(pil)
+        ch   = imagehash.colorhash(pil)      # colour-distribution hash
         dims = pil.size                      # (width, height)
         ts   = _exif_time(pil)
-        return ph, dims, ts
+        return ph, ch, dims, ts
     except Exception:
-        return None, None, None
+        return None, None, None, None
 
 
 def _exif_time(pil_image):
@@ -63,10 +65,14 @@ def _filename_base(filename):
 
 # ── Same-series decision ───────────────────────────────────────────────────────
 
-def _same_series(i, j, hashes, times, dims, filenames):
-    h_i, h_j   = hashes[i], hashes[j]
-    t_i, t_j   = times[i],  times[j]
-    d_i, d_j   = dims[i],   dims[j]
+def _same_series(i, j, hashes, chashes, times, dims, filenames):
+    h_i, h_j   = hashes[i],  hashes[j]
+    c_i, c_j   = chashes[i], chashes[j]
+    t_i, t_j   = times[i],   times[j]
+    d_i, d_j   = dims[i],    dims[j]
+
+    color_close = (c_i is not None and c_j is not None
+                   and (c_i - c_j) <= CHASH_CONF)
 
     # 1. pHash hard match
     if h_i is not None and h_j is not None:
@@ -76,6 +82,8 @@ def _same_series(i, j, hashes, times, dims, filenames):
 
         # 2. pHash borderline → need ≥ 1 confirming signal
         if dist <= PHASH_SOFT:
+            if color_close:                                      # ← same background/scene
+                return True
             if t_i and t_j and abs(t_i - t_j) <= EXIF_MEDIUM:
                 return True
             if d_i and d_i == d_j:
@@ -87,6 +95,11 @@ def _same_series(i, j, hashes, times, dims, filenames):
     # 3. EXIF very close + same dimensions (covers different-angle shots)
     if t_i and t_j and abs(t_i - t_j) <= EXIF_CLOSE:
         if d_i and d_i == d_j:
+            return True
+
+    # 4. colour hash close + pHash not too far (catches same background, diff subject pos)
+    if color_close and h_i is not None and h_j is not None:
+        if (h_i - h_j) <= 28:
             return True
 
     return False
@@ -121,12 +134,13 @@ def analyze(session_id, upload_dir):
 
     n         = len(images)
     filenames = [img['filename'] for img in images]
-    hashes, dims, times = [], [], []
+    hashes, chashes, dims, times = [], [], [], []
 
     for img in images:
         path = os.path.join(upload_dir, session_id, img['original'])
-        ph, d, ts = _features(path)
+        ph, ch, d, ts = _features(path)
         hashes.append(ph)
+        chashes.append(ch)
         dims.append(d)
         times.append(ts)
 
@@ -134,7 +148,7 @@ def analyze(session_id, upload_dir):
     parent = _make_uf(n)
     for i in range(n):
         for j in range(i + 1, n):
-            if _same_series(i, j, hashes, times, dims, filenames):
+            if _same_series(i, j, hashes, chashes, times, dims, filenames):
                 _union(parent, i, j)
 
     # Group indices by root
