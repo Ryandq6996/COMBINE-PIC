@@ -315,9 +315,17 @@ function makeSeriesCard(s) {
     const t = document.createElement('div');
     t.className = 'series-thumb';
     t.dataset.imgId = id;
-    t.innerHTML = `<img src="${imgUrl(img.thumb)}" alt="" loading="lazy">`;
 
-    // Checkbox for batch-move
+    const imgEl = document.createElement('img');
+    imgEl.src = imgUrl(img.thumb);
+    imgEl.alt = '';
+    imgEl.loading = 'lazy';
+    t.appendChild(imgEl);
+
+    // Overlay: checkbox (left) + delete (right)
+    const ov = document.createElement('div');
+    ov.className = 'st-overlay';
+
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.className = 'thumb-check';
@@ -327,15 +335,16 @@ function makeSeriesCard(s) {
       t.classList.toggle('thumb-selected', cb.checked);
       updateBatchBtn();
     });
-    t.appendChild(cb);
+    ov.appendChild(cb);
 
-    // Delete button
     const delBtn = document.createElement('button');
     delBtn.className = 'tc-del-btn';
     delBtn.title = '刪除此圖片';
     delBtn.textContent = '×';
     delBtn.addEventListener('click', e => { e.stopPropagation(); deleteImage(id, s.id); });
-    t.appendChild(delBtn);
+    ov.appendChild(delBtn);
+
+    t.appendChild(ov);
 
     bindMainDrag(t, id, s.id, thumbs);
     thumbs.appendChild(t);
