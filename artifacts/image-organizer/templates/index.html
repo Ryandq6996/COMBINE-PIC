@@ -28,11 +28,9 @@
     <span class="step-arr">›</span>
     <div class="step-item" data-stage="4"><span class="sn">④</span><span class="sl">套用裁切</span></div>
     <span class="step-arr">›</span>
-    <div class="step-item" data-stage="5"><span class="sn">⑤</span><span class="sl">排序</span></div>
+    <div class="step-item" data-stage="6"><span class="sn">⑤</span><span class="sl">排版</span></div>
     <span class="step-arr">›</span>
-    <div class="step-item" data-stage="6"><span class="sn">⑥</span><span class="sl">排版</span></div>
-    <span class="step-arr">›</span>
-    <div class="step-item" data-stage="7"><span class="sn">⑦</span><span class="sl">匯出</span></div>
+    <div class="step-item" data-stage="7"><span class="sn">⑥</span><span class="sl">匯出</span></div>
   </nav>
   <button class="btn-reset-session" id="btn-reset" title="清空所有圖片，重新開始">↺ 重新開始</button>
 </header>
@@ -220,24 +218,11 @@
     </div>
     <div id="crop-result-grid" class="thumb-grid" style="display:none"></div>
     <div class="stage-footer">
-      <button class="btn btn-primary" id="btn-to-sort" disabled>開始排序 →</button>
+      <button class="btn btn-primary" id="btn-to-sort" disabled>開始排版合併 →</button>
     </div>
   </section>
 
-  <!-- ⑤ 排序 -->
-  <section class="stage locked" id="s5">
-    <div class="stage-header">
-      <div class="sh-left"><span class="stage-num">⑤</span><h2>圖片排序</h2></div>
-      <span class="badge" id="s5-badge">等待中</span>
-    </div>
-    <p class="hint-text">拖曳調整每個系列內的圖片順序，確認後按下一步。</p>
-    <div id="sort-area"></div>
-    <div class="stage-footer">
-      <button class="btn btn-primary" id="btn-to-layout">開始排版合併 →</button>
-    </div>
-  </section>
-
-  <!-- ⑥ 排版 -->
+  <!-- ⑤ 排版 -->
   <section class="stage locked" id="s6">
     <div class="stage-header">
       <div class="sh-left"><span class="stage-num">⑥</span><h2>排版合併</h2></div>

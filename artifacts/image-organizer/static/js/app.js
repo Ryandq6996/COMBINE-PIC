@@ -956,16 +956,8 @@ async function resetSession() {
     await applyCrop();
   });
 
-  document.getElementById('btn-to-sort').addEventListener('click', async () => {
+  document.getElementById('btn-to-sort').addEventListener('click', () => {
     setBadge(4, '完成', 'done');
-    unlockStage(5);
-    scrollTo('s5');
-    await initSort();
-  });
-
-  document.getElementById('btn-to-layout').addEventListener('click', () => {
-    saveSortOrder();
-    setBadge(5, '完成', 'done');
     unlockStage(6);
     scrollTo('s6');
     renderSeriesSelector();
