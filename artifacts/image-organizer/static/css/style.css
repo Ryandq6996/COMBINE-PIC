@@ -1131,12 +1131,9 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0;
-  transition: opacity .15s;
   padding: 0;
   z-index: 3;
 }
-.qk-thumb-wrap:hover .qk-del-img-btn { opacity: 1; }
 .qk-del-img-btn:hover { background: #dc3545; }
 
 /* Move menu */
