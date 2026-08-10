@@ -602,7 +602,7 @@ main {
 .series-thumb { cursor: grab; }
 .series-thumb:active { cursor: grabbing; }
 
-/* Overlay: shows checkbox (left) + delete btn (right) on hover */
+/* Overlay: always visible layout — checkbox left, delete right */
 .st-overlay {
   position: absolute;
   inset: 0;
@@ -610,33 +610,36 @@ main {
   justify-content: space-between;
   align-items: flex-start;
   padding: 3px;
-  opacity: 0;
-  transition: opacity .15s;
   pointer-events: none;
+  z-index: 2;
 }
-.series-thumb:hover .st-overlay,
-.series-thumb.thumb-selected .st-overlay { opacity: 1; }
 .st-overlay > * { pointer-events: auto; }
 
+/* Checkbox: hidden until hover or checked */
 .st-overlay .thumb-check {
   width: 14px;
   height: 14px;
   cursor: pointer;
   accent-color: var(--accent);
   flex-shrink: 0;
+  opacity: 0;
+  transition: opacity .15s;
 }
+.series-thumb:hover .st-overlay .thumb-check,
+.series-thumb.thumb-selected .st-overlay .thumb-check { opacity: 1; }
+
 .series-thumb.thumb-selected {
   box-shadow: 0 0 0 2.5px var(--accent);
   border-radius: 6px;
 }
 
-/* Delete button inside overlay */
+/* Delete button: always visible in top-right */
 .st-overlay .tc-del-btn {
   width: 18px;
   height: 18px;
   border-radius: 50%;
   border: none;
-  background: rgba(220,53,69,.9);
+  background: rgba(220,53,69,.85);
   color: #fff;
   font-size: .75rem;
   line-height: 1;
