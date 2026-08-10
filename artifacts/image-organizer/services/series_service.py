@@ -67,12 +67,8 @@ def _filename_base(filename):
 
 def _same_series(i, j, hashes, chashes, times, dims, filenames):
     h_i, h_j   = hashes[i],  hashes[j]
-    c_i, c_j   = chashes[i], chashes[j]
     t_i, t_j   = times[i],   times[j]
     d_i, d_j   = dims[i],    dims[j]
-
-    color_close = (c_i is not None and c_j is not None
-                   and (c_i - c_j) <= CHASH_CONF)
 
     # 1. pHash hard match
     if h_i is not None and h_j is not None:
@@ -82,8 +78,6 @@ def _same_series(i, j, hashes, chashes, times, dims, filenames):
 
         # 2. pHash borderline → need ≥ 1 confirming signal
         if dist <= PHASH_SOFT:
-            if color_close:                                      # ← same background/scene
-                return True
             if t_i and t_j and abs(t_i - t_j) <= EXIF_MEDIUM:
                 return True
             if d_i and d_i == d_j:
@@ -95,11 +89,6 @@ def _same_series(i, j, hashes, chashes, times, dims, filenames):
     # 3. EXIF very close + same dimensions (covers different-angle shots)
     if t_i and t_j and abs(t_i - t_j) <= EXIF_CLOSE:
         if d_i and d_i == d_j:
-            return True
-
-    # 4. colour hash close + pHash not too far (catches same background, diff subject pos)
-    if color_close and h_i is not None and h_j is not None:
-        if (h_i - h_j) <= 28:
             return True
 
     return False
