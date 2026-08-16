@@ -24,11 +24,13 @@
     btn.addEventListener('click', () => switchTo(btn.dataset.tab));
   });
 
-  // Restore tab after reset
+  // Restore tab after reset, else default to quick
   const saved = sessionStorage.getItem('activeTab');
   if (saved) {
     sessionStorage.removeItem('activeTab');
     switchTo(saved);
+  } else {
+    switchTo('quick');
   }
 })();
 

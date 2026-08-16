@@ -15,9 +15,9 @@
   </div>
   <!-- Tab switcher -->
   <div class="main-tabs" id="main-tabs">
-    <button class="main-tab active" data-tab="merge">併圖縮排</button>
+    <button class="main-tab active" data-tab="quick">快速併圖</button>
     <button class="main-tab" data-tab="annotate">增文上圖</button>
-    <button class="main-tab" data-tab="quick">快速併圖</button>
+    <button class="main-tab" data-tab="merge">併圖縮排</button>
   </div>
   <nav class="step-nav" id="step-nav">
     <div class="step-item active" data-stage="1"><span class="sn">①</span><span class="sl">上傳</span></div>
@@ -38,7 +38,7 @@
 <main id="main">
 
   <!-- ══ 快速併圖 tab ══════════════════════════════════════════════════════ -->
-  <div id="tab-quick" class="tab-page" style="display:none">
+  <div id="tab-quick" class="tab-page">
     <section class="stage active" id="qk-s1">
       <div class="stage-header">
         <div class="sh-left"><span class="stage-num">⚡</span><h2>快速併圖</h2></div>
@@ -162,7 +162,7 @@
   </div>
 
   <!-- ══ 併圖縮排 tab ══════════════════════════════════════════════════════ -->
-  <div id="tab-merge" class="tab-page">
+  <div id="tab-merge" class="tab-page" style="display:none">
 
   <!-- ① 上傳 -->
   <section class="stage active" id="s1">
