@@ -1,0 +1,50 @@
+2026-08-16T12:21:43.96787872Z ==> Using Python version 3.14.3 (default)
+2026-08-16T12:21:43.967885068Z ==> Docs on specifying a Python version: https://render.com/docs/python-version
+2026-08-16T12:21:43.968005757Z ==> Installing Python version 3.14.3...
+2026-08-16T12:21:47.901839826Z ==> Using Poetry version 2.1.3 (default)
+2026-08-16T12:21:47.943532854Z ==> Docs on specifying a Poetry version: https://render.com/docs/poetry-version
+2026-08-16T12:21:48.00506845Z ==> Running build command 'pip install -r requirements.txt'...
+2026-08-16T12:21:48.549858064Z Collecting Flask==2.3.2 (from -r requirements.txt (line 1))
+2026-08-16T12:21:48.678092809Z   Downloading Flask-2.3.2-py3-none-any.whl.metadata (3.7 kB)
+2026-08-16T12:21:48.867572629Z Collecting Pillow==10.0.1 (from -r requirements.txt (line 2))
+2026-08-16T12:21:48.879334235Z   Downloading Pillow-10.0.1.tar.gz (50.5 MB)
+2026-08-16T12:21:49.679357869Z      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 50.5/50.5 MB 68.4 MB/s  0:00:00
+2026-08-16T12:21:50.785191715Z   Installing build dependencies: started
+2026-08-16T12:21:51.837933241Z   Installing build dependencies: finished with status 'done'
+2026-08-16T12:21:51.838438986Z   Getting requirements to build wheel: started
+2026-08-16T12:21:52.167815584Z   Getting requirements to build wheel: finished with status 'error'
+2026-08-16T12:21:52.170906428Z   error: subprocess-exited-with-error
+2026-08-16T12:21:52.170914627Z   
+2026-08-16T12:21:52.170920229Z   × Getting requirements to build wheel did not run successfully.
+2026-08-16T12:21:52.170923186Z   │ exit code: 1
+2026-08-16T12:21:52.170926426Z   ╰─> [21 lines of output]
+2026-08-16T12:21:52.17092852Z       Traceback (most recent call last):
+2026-08-16T12:21:52.170931088Z         File "/opt/render/project/src/.venv/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 389, in <module>
+2026-08-16T12:21:52.170933508Z           main()
+2026-08-16T12:21:52.170935886Z           ~~~~^^
+2026-08-16T12:21:52.170940247Z         File "/opt/render/project/src/.venv/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 373, in main
+2026-08-16T12:21:52.1709428Z           json_out["return_val"] = hook(**hook_input["kwargs"])
+2026-08-16T12:21:52.170956449Z                                    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+2026-08-16T12:21:52.17095936Z         File "/opt/render/project/src/.venv/lib/python3.14/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 143, in get_requires_for_build_wheel
+2026-08-16T12:21:52.170961391Z           return hook(config_settings)
+2026-08-16T12:21:52.170964217Z         File "/tmp/pip-build-env-63wdwm73/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 333, in get_requires_for_build_wheel
+2026-08-16T12:21:52.170965831Z           return self._get_build_requires(config_settings, requirements=[])
+2026-08-16T12:21:52.17096713Z                  ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-08-16T12:21:52.170968872Z         File "/tmp/pip-build-env-63wdwm73/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 301, in _get_build_requires
+2026-08-16T12:21:52.170970701Z           self.run_setup()
+2026-08-16T12:21:52.170972682Z           ~~~~~~~~~~~~~~^^
+2026-08-16T12:21:52.170975468Z         File "/tmp/pip-build-env-63wdwm73/overlay/lib/python3.14/site-packages/setuptools/build_meta.py", line 317, in run_setup
+2026-08-16T12:21:52.170977574Z           exec(code, locals())  # noqa: S102 # exec is intentional here
+2026-08-16T12:21:52.170979643Z           ~~~~^^^^^^^^^^^^^^^^
+2026-08-16T12:21:52.170981968Z         File "<string>", line 30, in <module>
+2026-08-16T12:21:52.170984221Z         File "<string>", line 27, in get_version
+2026-08-16T12:21:52.170986568Z       KeyError: '__version__'
+2026-08-16T12:21:52.170988737Z       [end of output]
+2026-08-16T12:21:52.170991201Z   
+2026-08-16T12:21:52.170993617Z   note: This error originates from a subprocess, and is likely not a problem with pip.
+2026-08-16T12:21:52.296977716Z 
+2026-08-16T12:21:52.296993004Z [notice] A new release of pip is available: 25.3 -> 26.2.1
+2026-08-16T12:21:52.296994677Z [notice] To update, run: pip install --upgrade pip
+2026-08-16T12:21:52.297340664Z ERROR: Failed to build 'Pillow' when getting requirements to build wheel
+2026-08-16T12:21:52.431300632Z ==> Build failed 😞
+2026-08-16T12:21:52.43131441Z ==> Common ways to troubleshoot your deploy: https://render.com/docs/troubleshooting-deploys
