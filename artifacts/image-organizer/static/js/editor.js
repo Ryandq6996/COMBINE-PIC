@@ -87,8 +87,8 @@ document.addEventListener('DOMContentLoaded', () => {
     edEl('ed-zoom-label').textContent = Math.round(ED.zoom * 100) + '%';
     if (ED.image) { resizeCanvas(); render(); }
   }
-  edEl('ed-zoom-in').addEventListener('click', () => updateZoom(0.25));
-  edEl('ed-zoom-out').addEventListener('click', () => updateZoom(-0.25));
+  if (edEl('ed-zoom-in'))  edEl('ed-zoom-in').addEventListener('click',  () => updateZoom(0.25));
+  if (edEl('ed-zoom-out')) edEl('ed-zoom-out').addEventListener('click', () => updateZoom(-0.25));
 
   edEl('ed-add-rect').addEventListener('click', () => addFrame('rect'));
   edEl('ed-add-circle').addEventListener('click', () => addFrame('circle'));
