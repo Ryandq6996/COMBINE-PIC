@@ -810,8 +810,9 @@ main {
 /* ── Editor main layout ───────────────────────────────────────────────── */
 .ed-main {
   display: flex;
-  flex-direction: column;
   gap: 1rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
 }
 
 /* ── Canvas wrapper ───────────────────────────────────────────────────── */
@@ -837,7 +838,7 @@ main {
 
 /* ── Properties panel ─────────────────────────────────────────────────── */
 .ed-props {
-  width: 100%;
+  width: 160px;
   flex-shrink: 0;
   background: var(--surface2);
   border: 1px solid var(--border);
