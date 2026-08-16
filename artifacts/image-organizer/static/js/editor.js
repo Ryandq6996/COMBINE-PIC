@@ -46,6 +46,7 @@ const ED = {
   imgW: 0, imgH: 0,
   canvasW: 0, canvasH: 0,
   scale: 1,
+  zoom: 1,
   frames: [],
   nextId: 1,
   selected: null,
@@ -79,6 +80,16 @@ document.addEventListener('DOMContentLoaded', () => {
   fi.addEventListener('change', () => { if (fi.files[0]) loadImageFile(fi.files[0]); fi.value = ''; });
 
   edEl('ed-change-img').addEventListener('click', () => fi.click());
+
+  // Zoom buttons
+  function updateZoom(delta) {
+    ED.zoom = Math.min(3, Math.max(0.25, ED.zoom + delta));
+    edEl('ed-zoom-label').textContent = Math.round(ED.zoom * 100) + '%';
+    if (ED.image) { resizeCanvas(); render(); }
+  }
+  edEl('ed-zoom-in').addEventListener('click', () => updateZoom(0.25));
+  edEl('ed-zoom-out').addEventListener('click', () => updateZoom(-0.25));
+
   edEl('ed-add-rect').addEventListener('click', () => addFrame('rect'));
   edEl('ed-add-circle').addEventListener('click', () => addFrame('circle'));
   edEl('ed-delete-frame').addEventListener('click', deleteSelected);
@@ -145,10 +156,10 @@ function loadImageFile(file) {
 function resizeCanvas() {
   const wrap = edEl('ed-canvas-wrap');
   const maxW = wrap.clientWidth - 4;
-  const maxH = Math.min(window.innerHeight * 0.65, 700);
+  const maxH = Math.min(window.innerHeight * 0.82, 1000);
   const scaleW = maxW / ED.imgW;
   const scaleH = maxH / ED.imgH;
-  ED.scale = Math.min(scaleW, scaleH, 1);
+  ED.scale = Math.min(scaleW, scaleH) * ED.zoom;
   ED.canvasW = Math.round(ED.imgW * ED.scale);
   ED.canvasH = Math.round(ED.imgH * ED.scale);
   canvas.width = ED.canvasW;
